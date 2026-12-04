@@ -90,6 +90,11 @@ export interface PlayerLabels {
   /** Captions menu entry that turns them off (when a video has several tracks). */
   captionsOff: Label;
   airplay: Label;
+  /** Cast to a TV (Chromecast and others, through the browser). */
+  cast: Label;
+  quality: Label;
+  /** The quality menu's automatic entry. */
+  auto: Label;
   /** Clicking the time switches between elapsed and remaining. */
   remaining: Label;
   /** Shown over the video when it cannot be played. */
@@ -125,6 +130,9 @@ export const PLAYER_LABELS: Readonly<PlayerLabels> = {
   player: 'Video player',
   captionsOff: 'Off',
   airplay: 'AirPlay',
+  cast: 'Cast',
+  quality: 'Quality',
+  auto: 'Auto',
   remaining: 'Show remaining time',
   error: 'This video cannot be played here.',
   openFile: 'Open the file',

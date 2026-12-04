@@ -95,9 +95,10 @@ The kit runs inside other people's pages, so keep its footprint small:
 - **Captions** are drawn by the player above the controls, except in iPhone video-only fullscreen, where the browser draws them.
 - **Where the Fullscreen API is missing (iPhone),** the player fills the window itself.
 - **Media Session:** the player that played last owns it (metadata, action handlers, `playbackState`).
-- **Formats:** plain files (mp4, webm) work everywhere, and HLS works natively in Safari. HLS and DASH elsewhere need a hook for hls.js / dash.js / shaka, which does not exist yet.
-- **Casting:** Chromecast would go through the Remote Playback API. The Cast SDK is a remote script that Greasy Fork and CSP forbid.
-- **Never verified on real devices:** screen rotation, lock-screen buttons and AirPlay.
+- **Formats:** plain files (mp4, webm) work everywhere, and HLS works natively in Safari. Elsewhere HLS and DASH go through engines (`src/player/engines.ts`): `hlsEngine(Hls)` and `dashEngine(dashjs)` take the library the project bundles, so the kit never imports one. Other libraries implement `PlayerEngine`.
+- **Quality:** a menu for stream levels (with Auto) and for files in several sizes (`source.qualities`). The picked height is remembered.
+- **Casting:** through the Remote Playback API. Never through the Cast SDK, which is a remote script that Greasy Fork and CSP forbid.
+- **Never verified on real devices:** screen rotation, lock-screen buttons, AirPlay, casting. The hls.js and dash.js adapters are tested against stand-ins with the libraries' API, not the real libraries.
 
 ## Checking a change
 
@@ -123,4 +124,4 @@ Look at anything visible in a real browser: build the demo (`npm run demo`) and 
 ## Open work
 
 - Kemono's theme "peek" preview (`src/ui/settings/themePreview.ts` in Kemono) is not in the kit yet.
-- The player still lacks a hook for an HLS/DASH library and a cast button through the Remote Playback API.
+- Check the hls.js and dash.js adapters with the real libraries and real streams.

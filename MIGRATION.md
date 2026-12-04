@@ -3,14 +3,14 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.4.1
+npm i -D github:bropines/pinus-ui-kit#v0.5.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
 
 ## The rename (0.3.0)
 
-The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.4.1` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
+The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.5.0` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
 
 ## kemono-download-button (prefix `kdl`)
 
@@ -47,6 +47,13 @@ With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so 
    - Toggles use `setActionState(btn, on)`. The Ask popover closes on Escape before the viewer does, through the shared layer stack.
    - Items are `{ src: link.dataset.originalPath || link.href, fallback: link.href, data: link }`.
    - Classes become `kdl-ui-lightbox*` and `kdl-ui-zoom*`. The ids `#kui-lightbox` and `#kui-image-canvas` are gone. The viewer locks scroll on `<html>`, not on `body`.
+   - **0.5.0 changes in behaviour:**
+     - A picture that fails (after `fallback`) shows an error with a retry button inside the viewer instead of a toast. `onError` is still called, so drop Kemono's own toast if it doubles up.
+     - A click beside the picture closes the viewer (`closeOnBackdrop: false` keeps it open), and so does a drag up or down at fit size (`closeOnSwipe: false`).
+     - At fit size a mouse drag pages or closes; it no longer does nothing.
+     - `onLoad` fires one microtask after the picture is ready, and `onViewChange` once per frame instead of on every event.
+     - The backdrop is now the child `.kdl-ui-lightbox__backdrop`; CSS that coloured `.kdl-ui-lightbox` itself must move there.
+     - New, optional: `thumb`, `width`, `height`, `alt` and `caption` on items, and the `controls`, `thumbnails` and `preload` options. Passing `thumb` (the post's preview) makes the picture show at once.
 7. **Video player (0.3.0):** `features/kui/videoGallery.ts` keeps finding the site's videos and hiding the originals, and hands the rest to `videoPlayer`. Plyr and its `@require` go away:
    - The list, playlist toggle and Plyr setup become `videoPlayer({ playlist: videosData.map((v) => ({ src: v.src, title: v.title, type: 'video/mp4' })), store, storePrefix: 'kui.', labels })`. Add `container.append(player.element)`.
    - `playerGestures.ts` is built in, with the same zones, timings and seek streak. It adds volume and brightness swipes in fullscreen.
@@ -59,6 +66,7 @@ With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so 
    - To keep Plyr instead, call `playerGestures(host, adapter)` on it (README, "Video player") and keep the rest as it is.
    - **0.4.0:** Kemono's Plyr ran with `keyboard: { global: true }`, so its keys worked without focusing the player. Pass `keyboard: 'global'` to keep that. With several players on a page, only the one used last answers. Outside the player the arrows, Home and End stay the site's (its next-post keys keep working); inside it they seek and change the volume, before the site sees them.
    - **0.4.0:** new labels: `captionsOff`, `airplay`, `remaining`, `error`, `openFile`. Without them the English defaults show.
+   - **0.5.0:** new labels `cast`, `quality` and `auto`. The quality and cast buttons appear on their own when they apply; Kemono's plain mp4 files need nothing.
 8. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
 
 ## lens-translate-userscript (prefix `lt`)

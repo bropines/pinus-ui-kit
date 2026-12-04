@@ -11,6 +11,7 @@ import { playerStyles } from './player.styles';
 import { playerGestures, type PlayerGesturesOptions } from './gestures';
 import { bufferedEnd, clamp01, formatTime, fullscreenElement, seekBy as seekMediaBy, seekTo, seekWindow, toggleFullscreen } from './media';
 import { labelReader, readPlayerPrefs, writePlayerPref, playerKey, type PlayerLabels, type PlayerPrefs, type PlayerStore } from './prefs';
+import type { PlayerEngine, PlayerEngineSession, PlayerQuality } from './engines';
 
 export interface PlayerTrack {
   src: string;
@@ -27,9 +28,23 @@ export interface PlayerSource {
   title?: string;
   poster?: string;
   tracks?: PlayerTrack[];
+  /**
+   * The same video as files in several sizes: the quality menu switches between them, keeping the time.
+   * `src` above is still the identity (remembered positions); the file played is picked from these.
+   */
+  qualities?: PlayerFileQuality[];
 }
 
-export type PlayerControl = 'play' | 'volume' | 'time' | 'speed' | 'loop' | 'captions' | 'airplay' | 'pip' | 'fullscreen' | 'playlist';
+export interface PlayerFileQuality {
+  src: string;
+  type?: string;
+  /** Picture height in px, e.g. 1080: sorts the menu and is remembered as the preference. */
+  height?: number;
+  /** Menu text (default "<height>p"). */
+  label?: string;
+}
+
+export type PlayerControl = 'play' | 'volume' | 'time' | 'speed' | 'quality' | 'loop' | 'captions' | 'cast' | 'airplay' | 'pip' | 'fullscreen' | 'playlist';
 
 export interface VideoPlayerOptions {
   /** One video, or start a playlist at `index`. */
@@ -70,6 +85,11 @@ export interface VideoPlayerOptions {
   nativeFullscreen?: boolean;
   /** Title, play/pause, seek and next/previous on the system media controls and lock screen (default true). */
   mediaSession?: boolean;
+  /**
+   * Streaming engines, tried in order for sources the browser cannot play itself:
+   * `[hlsEngine(Hls), dashEngine(dashjs)]` with the libraries your project bundles.
+   */
+  engines?: PlayerEngine[];
   /** Gesture options (the `gestures` pref turns them on or off). */
   gestures?: Omit<PlayerGesturesOptions, 'seekStep'>;
   /** Hide the controls after this many ms without movement while playing (default 2500). */
@@ -104,6 +124,10 @@ export interface VideoPlayerHandle {
   setRate: (rate: number) => void;
   setLoop: (loop: boolean) => void;
   setCaptions: (on: boolean) => void;
+  /** Pick a quality by id (-1: auto, for streams). The choice's height is remembered. */
+  setQuality: (id: number) => void;
+  /** The qualities of the current video, and which one is picked (-1: auto) and which plays. */
+  qualities: () => { list: PlayerQuality[]; picked: number; playing: number };
   toggleFullscreen: () => void;
   togglePip: () => void;
   /** Show or hide the controls now (they hide again by themselves while playing). */
@@ -118,7 +142,7 @@ export interface VideoPlayerHandle {
 const asSource = (s: string | PlayerSource): PlayerSource => (typeof s === 'string' ? { src: s } : s);
 const titleOf = (s: PlayerSource, i: number) => s.title || decodeURIComponent(s.src.split('/').pop()?.split('?')[0] || '') || `#${i + 1}`;
 const DEFAULT_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-const ALL_CONTROLS: PlayerControl[] = ['play', 'volume', 'time', 'speed', 'loop', 'captions', 'airplay', 'pip', 'fullscreen', 'playlist'];
+const ALL_CONTROLS: PlayerControl[] = ['play', 'volume', 'time', 'speed', 'quality', 'loop', 'captions', 'cast', 'airplay', 'pip', 'fullscreen', 'playlist'];
 
 // Every live kit player on the page: autopause, the global keys' owner and the media session's owner
 const livePlayers = new Set<HTMLVideoElement>();
@@ -195,6 +219,12 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   }, 'captions');
   const airplayBtn = ctl('airplay', L('airplay'), () => (video as WebKitVideo).webkitShowPlaybackTargetPicker?.(), 'airplay');
   airplayBtn.hidden = true;
+  // Casting through the browser's Remote Playback API (Chromecast and others), no Cast SDK
+  const castBtn = ctl('cast', L('cast'), () => void video.remote?.prompt().catch(() => undefined), 'cast');
+  castBtn.hidden = true;
+  const qualityBtn = button({ label: L('auto'), variant: 'ghost', size: 'sm', ariaLabel: L('quality'), className: `${P}-ui-player__btn ${P}-ui-player__btn--quality` });
+  tooltip(qualityBtn, { text: L('quality'), side: 'top' });
+  qualityBtn.hidden = true;
   const pipBtn = ctl('picture-in-picture-2', L('pip'), () => handle.togglePip(), 'pip');
   const fsBtn = ctl('maximize', L('fullscreen'), () => handle.toggleFullscreen(), 'fullscreen');
   const listBtn = ctl('list-video', L('playlist'), () => setListOpen(listPanel.hidden === true), 'playlist');
@@ -370,7 +400,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       if (!video.paused && !controls.matches(':hover') && !menuOpen()) box.classList.add(`${P}-ui-player--idle`);
     }, idleMs);
   }
-  const menuOpen = () => !!speedMenu?.isOpen() || !!captionMenu?.isOpen();
+  const menuOpen = () => !!speedMenu?.isOpen() || !!captionMenu?.isOpen() || !!qualityMenu?.isOpen();
   // A mouse moves hundreds of times a second: restart the hide timer at most every 200 ms
   let lastBump = -Infinity;
   box.addEventListener('pointermove', (e) => {
@@ -627,29 +657,156 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     setListOpen(listOpen);
   }
 
+  // ---- quality: stream levels from an engine, or the source's files in several sizes ----
+  let engineSession: PlayerEngineSession | null = null;
+  let qualities: PlayerQuality[] = [];
+  let qualityPicked = -1; // what the viewer chose (-1: auto)
+  let qualityPlaying = -1; // what plays now (engines switch by themselves in auto)
+  let fileQualities = false;
+  let resumeAt = -1; // a file quality switch: the time to go back to
+  let resumePlaying = false;
+  const heightKey = playerKey('qualityHeight', prefix);
+  const preferredHeight = (): number => {
+    try {
+      const h = Number(store?.get(heightKey));
+      return Number.isFinite(h) && h > 0 ? h : 0;
+    } catch {
+      return 0;
+    }
+  };
+  const qualityLabel = (q: PlayerQuality | undefined) =>
+    !q ? L('auto') : q.label || (q.height ? `${q.height}p` : q.bitrate ? `${Math.round(q.bitrate / 1000)} kbps` : `#${q.id + 1}`);
+  const byHeight = () => [...qualities].sort((a, b) => (b.height ?? b.bitrate ?? 0) - (a.height ?? a.bitrate ?? 0));
+  const qualityList = el('div', { className: `${P}-ui-player__menu` });
+  qualityList.setAttribute('role', 'menu');
+  let qualityMenu: PopoverHandle | null = null;
+  function drawQualities(): void {
+    qualityBtn.hidden = qualities.length < 2;
+    const playing = qualities.find((q) => q.id === qualityPlaying);
+    qualityBtn.textContent = qualityPicked < 0 && !fileQualities ? (playing?.height ? `${L('auto')} · ${qualityLabel(playing)}` : L('auto')) : qualityLabel(qualities.find((q) => q.id === qualityPicked));
+    if (qualities.length < 2) return;
+    const entry = (text: string, id: number) => {
+      const checked = id === qualityPicked;
+      const item = el('button', { type: 'button', className: `${P}-ui-player__menu-item`, textContent: text }, [checked ? playerIcon('check', `${P}-ui-player__menu-check`) : null]);
+      item.setAttribute('role', 'menuitemradio');
+      item.setAttribute('aria-checked', String(checked));
+      item.addEventListener('click', () => {
+        handle.setQuality(id);
+        qualityMenu?.close();
+      });
+      return item;
+    };
+    qualityList.replaceChildren(...(fileQualities ? [] : [entry(L('auto'), -1)]), ...byHeight().map((q) => entry(qualityLabel(q), q.id)));
+    qualityMenu ??= popover({
+      trigger: qualityBtn,
+      side: 'top',
+      ariaLabel: L('quality'),
+      className: `${P}-ui-player__popover`,
+      content: () => [qualityList],
+      onOpenChange: () => bumpIdle(),
+    });
+  }
+  // For files: the remembered height, else the largest that fits the screen, else the smallest
+  function pickFileQuality(list: PlayerFileQuality[]): number {
+    const want = preferredHeight();
+    const exact = list.findIndex((q) => q.height === want);
+    if (want && exact >= 0) return exact;
+    const screenPx = (typeof screen !== 'undefined' ? screen.height : 1080) * (window.devicePixelRatio || 1);
+    let best = -1;
+    list.forEach((q, i) => {
+      const h = q.height ?? 0;
+      if (h <= screenPx && (best < 0 || h > (list[best]?.height ?? 0))) best = i;
+    });
+    if (best >= 0) return best;
+    let low = 0;
+    list.forEach((q, i) => {
+      if ((q.height ?? 0) < (list[low]?.height ?? 0)) low = i;
+    });
+    return low;
+  }
+  function setFile(src: string, type: string | undefined): void {
+    video.querySelectorAll('source').forEach((s) => s.remove());
+    video.removeAttribute('src');
+    if (type) {
+      // With a <source> child the failure is reported on it, not on the video
+      const child = el('source', { src, type });
+      child.addEventListener('error', showError);
+      video.prepend(child);
+    } else video.src = src;
+  }
+  function stopEngine(): void {
+    engineSession?.destroy();
+    engineSession = null;
+  }
+
   // ---- loading a source ----
   let restoreAt = 0;
   let lastSaved = 0;
   const posKey = () => playerKey(`pos.${playlist[index]?.src ?? ''}`, prefix);
   function load(autoplay: boolean): void {
     const source = playlist[index];
+    stopEngine();
     video.pause();
     video.replaceChildren();
     video.removeAttribute('src');
     started = false;
+    qualities = [];
+    qualityPicked = -1;
+    qualityPlaying = -1;
+    fileQualities = false;
+    resumeAt = -1;
     if (!source) {
       video.load();
+      drawQualities();
       syncAll();
       return;
     }
     if (source.poster) video.poster = source.poster;
     else video.removeAttribute('poster');
-    if (source.type) {
-      // With a <source> child the failure is reported on it, not on the video
-      const child = el('source', { src: source.src, type: source.type });
-      child.addEventListener('error', showError);
-      video.append(child);
-    } else video.src = source.src;
+    const engine = options.engines?.find((e) => {
+      try {
+        return e.canPlay(source, video);
+      } catch {
+        return false;
+      }
+    });
+    if (engine) {
+      // The engine owns the media (MediaSource); the player still draws everything
+      try {
+        engineSession = engine.attach(video, source, {
+          qualities: (list, current) => {
+            if (destroyed || playlist[index] !== source) return;
+            qualities = list;
+            qualityPlaying = current;
+            const want = preferredHeight();
+            const match = want ? list.find((q) => q.height === want) : undefined;
+            if (match) {
+              qualityPicked = match.id;
+              engineSession?.setQuality?.(match.id);
+            }
+            drawQualities();
+          },
+          switched: (id) => {
+            if (destroyed || playlist[index] !== source) return;
+            qualityPlaying = id;
+            drawQualities();
+          },
+          fail: () => {
+            if (!destroyed && playlist[index] === source) showError();
+          },
+        });
+      } catch {
+        engineSession = null;
+        showError();
+      }
+    } else if (source.qualities?.length) {
+      fileQualities = true;
+      qualities = source.qualities.map((q, id) => ({ id, height: q.height, label: q.label }));
+      qualityPicked = qualityPlaying = pickFileQuality(source.qualities);
+      const file = source.qualities[qualityPicked] ?? source;
+      setFile(file.src, file.type ?? source.type);
+    } else setFile(source.src, source.type);
+    drawQualities();
     for (const t of source.tracks ?? []) {
       const track = el('track', { src: t.src, kind: t.kind ?? 'subtitles', default: !!t.default });
       if (t.srclang) track.srclang = t.srclang;
@@ -663,12 +820,13 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       const at = Number(store.get(posKey()));
       if (Number.isFinite(at) && at > 5) restoreAt = at;
     }
-    video.load();
+    if (!engineSession) video.load();
     // A new source resets the rate in some browsers
     video.playbackRate = prefs.rate;
     video.loop = prefs.loop;
     if (autoplay) void handle.play();
     drawList();
+    syncCast();
     syncAll();
   }
 
@@ -778,8 +936,46 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   on('error', showError);
   on('loadstart', hideError);
 
+  // ---- casting (Remote Playback API) ----
+  // The button shows only while a device is around. Safari's Remote Playback is AirPlay, which has its own
+  // button; a stream played through an engine (MediaSource) cannot be handed to a device by URL.
+  const hasAirPlay = typeof (window as Window & { WebKitPlaybackTargetAvailabilityEvent?: unknown }).WebKitPlaybackTargetAvailabilityEvent === 'function';
+  let castAvailable = false;
+  const syncCast = () => {
+    castBtn.hidden = !castAvailable || !!engineSession;
+    const state = video.remote?.state;
+    castBtn.dataset['state'] = state === 'connected' || state === 'connecting' ? 'on' : 'off';
+    castBtn.setAttribute('aria-pressed', String(state === 'connected'));
+  };
+  const remote = video.remote;
+  if (remote && !hasAirPlay && typeof remote.watchAvailability === 'function') {
+    let watchId: number | null = null;
+    // Some engines return nothing or throw instead of a promise: wrap every call
+    const cancel = (id: number) => void Promise.resolve().then(() => remote.cancelWatchAvailability(id)).catch(() => undefined);
+    Promise.resolve()
+      .then(() =>
+        remote.watchAvailability((available) => {
+          castAvailable = available;
+          syncCast();
+        })
+      )
+      .then(
+        (id) => {
+          if (typeof id !== 'number') return;
+          if (destroyed) cancel(id);
+          else watchId = id;
+        },
+        () => undefined // not offered here (desktop without devices, or remote playback disabled)
+      );
+    for (const type of ['connecting', 'connect', 'disconnect'] as const) remote.addEventListener(type, syncCast);
+    cleanup.push(() => {
+      for (const type of ['connecting', 'connect', 'disconnect'] as const) remote.removeEventListener(type, syncCast);
+      if (watchId !== null) cancel(watchId);
+    });
+  }
+
   // ---- AirPlay (Safari) ----
-  if (typeof (window as Window & { WebKitPlaybackTargetAvailabilityEvent?: unknown }).WebKitPlaybackTargetAvailabilityEvent === 'function') {
+  if (hasAirPlay) {
     const onTargets = (e: Event) => {
       airplayBtn.hidden = (e as Event & { availability?: string }).availability !== 'available';
     };
@@ -812,7 +1008,8 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   on('durationchange', () => {
     if (!probing || !Number.isFinite(video.duration)) return;
     probing = false;
-    video.currentTime = restoreAt || 0;
+    video.currentTime = (resumeAt >= 0 ? resumeAt : restoreAt) || 0;
+    resumeAt = -1;
     syncTime();
   });
   on('loadedmetadata', () => {
@@ -825,7 +1022,14 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       }
     }
     if (video.videoWidth && video.videoHeight) box.style.setProperty('aspect-ratio', `${video.videoWidth} / ${video.videoHeight}`);
-    if (restoreAt && seekWindow(video) && restoreAt < (seekWindow(video)?.end ?? 0) - 5) seekTo(video, restoreAt);
+    if (resumeAt >= 0) {
+      // Back from a quality switch: same time, same play state
+      if (!probing) {
+        seekTo(video, resumeAt);
+        resumeAt = -1;
+      }
+      if (resumePlaying) void handle.play();
+    } else if (restoreAt && seekWindow(video) && restoreAt < (seekWindow(video)?.end ?? 0) - 5) seekTo(video, restoreAt);
     video.playbackRate = prefs.rate;
     applyCaptions();
     syncAll();
@@ -1075,6 +1279,36 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       writePlayerPref(store, 'captions', value, prefix);
       applyCaptions();
     },
+    setQuality(id) {
+      const q = qualities.find((x) => x.id === id);
+      if (id >= 0 && !q) return;
+      if (id < 0 && fileQualities) return;
+      qualityPicked = id;
+      if (q?.height) {
+        try {
+          store?.set(heightKey, q.height);
+        } catch {
+          // not remembered
+        }
+      }
+      if (engineSession) {
+        engineSession.setQuality?.(id);
+        if (id >= 0) qualityPlaying = id;
+      } else if (fileQualities) {
+        const file = playlist[index]?.qualities?.[id];
+        if (file && id !== qualityPlaying) {
+          // Same video in another size: carry the time and the play state over
+          resumeAt = video.currentTime || 0;
+          resumePlaying = !video.paused;
+          qualityPlaying = id;
+          setFile(file.src, file.type ?? playlist[index]?.type);
+          video.load();
+          video.playbackRate = prefs.rate;
+        }
+      }
+      drawQualities();
+    },
+    qualities: () => ({ list: qualities.map((q) => ({ ...q })), picked: qualityPicked, playing: qualityPlaying }),
     toggleFullscreen() {
       if (windowFull || (!hasFullscreenApi() && !options.nativeFullscreen)) setWindowFull(!windowFull);
       else toggleFullscreen(box, video);
@@ -1111,6 +1345,8 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       clearTimeout(idleTimer);
       speedMenu?.close();
       captionMenu?.close();
+      qualityMenu?.close();
+      stopEngine();
       cleanup.forEach((fn) => fn());
       video.pause();
       video.removeAttribute('src');
@@ -1129,8 +1365,10 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     ...([
       wanted.has('captions') ? ccBtn : null,
       wanted.has('speed') ? speedBtn : null,
+      wanted.has('quality') ? qualityBtn : null,
       wanted.has('loop') ? loopBtn : null,
       wanted.has('playlist') ? listBtn : null,
+      wanted.has('cast') ? castBtn : null,
       wanted.has('airplay') ? airplayBtn : null,
       wanted.has('pip') ? pipBtn : null,
       wanted.has('fullscreen') ? fsBtn : null,

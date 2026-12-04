@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.4.1
+npm i -D github:bropines/pinus-ui-kit#v0.5.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -175,36 +175,65 @@ form.append(
 
 ```ts
 const box = lightbox({
-  items: links.map((a) => ({ src: a.dataset.originalPath ?? a.href, fallback: a.href, data: a })),
+  items: links.map((a) => ({
+    src: a.dataset.originalPath ?? a.href, fallback: a.href, data: a,
+    thumb: a.querySelector('img')?.src,               // drawn at once, swapped for the original in place
+    width: 2400, height: 1600,                         // optional: the thumbnail then never jumps
+    alt: 'What it shows', caption: 'Shown under the picture',
+  })),
   counter: true,                                     // "3 / 12"
+  controls: ['zoom', 'rotate', 'slideshow', 'fullscreen'],   // optional built-in buttons
+  thumbnails: true,                                  // optional strip from `thumb`
   actions: (box) => [downloadBtn, copyBtn],          // toolbar, before the close button
   layer: (box) => settingsPanel,                     // your own UI above the picture
   onChange: (i, item) => resetFor(item),             // a new picture is about to load
   onLoad: (img, item, box) => box.setDisplay(translated ?? null),
 });
-box.open(index);
+box.open(index, { from: (i) => thumbnails[i] });     // grows out of the thumbnail, flies back on close
 ```
 
-- **Showing a picture:** the picture is drawn on a canvas in device pixels. Zoom, position and gestures are in CSS pixels.
-- **Gestures:** wheel zoom around the pointer, drag to pan, pinch, and double tap or double click to zoom 2.5× or back to fit. A touch swipe sideways at fit size pages to the next picture.
-- **Paging:** ← and → page, Escape closes. Escape closes popovers from the toolbar before it closes the viewer. The site never sees these keys while the viewer is open.
+- **Showing a picture:** it is drawn on a canvas in device pixels, while zoom, position and gestures are in CSS pixels. Each picture is decoded off the main thread (`img.decode()`) before its first frame. A big one gets a copy scaled down by `createImageBitmap`, drawn while it is at fit size.
+- **Loading:**
+  - The page's thumbnail (the `<img>` in `from`) or the item's `thumb` shows at once, then the original replaces it where it stands.
+  - The neighbours on each side load ahead (`preload`, default 1), so paging is instant, and far pictures are let go.
+  - A picture that fails tries `fallback`, then shows an error with a retry button (and calls `onError`).
+- **Gestures:**
+  - Zoom: the wheel zooms around the pointer, and trackpad pinch and finger pinch work too. A double tap or double click zooms to 2.5× or back to fit.
+  - Pan: drag, and the picture glides on when released. Edges and zoom limits stretch and spring back.
+  - Paging: at fit size a sideways swipe pages, with the next picture following the finger (the mouse too).
+  - Closing: a drag up or down closes as the backdrop fades (`closeOnSwipe: false` turns it off), and so does pinching well below fit. A click beside the picture closes too (`closeOnBackdrop: false` turns it off), while a finger tap shows or hides the toolbar.
+- **Keys:**
+  - ← → page, plus Home and End.
+  - \+ and − zoom, 0 fits, 1 is 1:1.
+  - R rotates (Shift+R back), P plays the slideshow and F toggles fullscreen, when their control is on.
+  - Escape closes the viewer, but first closes any popover from the toolbar.
+  - The site never sees these keys while the viewer is open.
 - **Your layer:** keys pressed inside your layer (sliders, fields) are left to those controls. Claim other keys with `ownsKey(event)`.
-- **Mounting:** the viewer mounts in the kit root, so it follows fullscreen and site CSS never reaches it. It locks page scroll, traps focus and is `aria-modal`.
-- **Fallback address:** `src` that fails falls back to `fallback`. If both fail, you get `onError`, or a toast if you didn't pass one.
+- **Built-in controls** (texts come from `labels`):
+  - `zoom`: − and + buttons;
+  - `rotate`;
+  - `slideshow`: a new picture every `slideshowInterval` ms (default 4000), with a progress bar; a press on the picture stops it;
+  - `fullscreen`: the page, which the viewer covers; hidden where the browser has no Fullscreen API.
+- **Screen readers:** the canvas is `role="img"` named by `alt` (or the caption), and a hidden status line reads "3 / 12: …" on every change.
+- **Motion:** springy and short, from the kit's motion tokens. `setKitMotion('subtle')` drops the overshoot, and `'off'` or the OS "reduce motion" setting makes everything jump.
+- **Mounting:** the viewer mounts in the kit root, so it follows fullscreen and site CSS never reaches it. It locks page scroll, traps focus and is `aria-modal`. Nothing runs while it is closed.
+- **On the page:** pointer input is drawn once per frame, the canvas is measured once per gesture, and the idle timer restarts at most every 200 ms.
 - **`setDisplay(source)`:** draws another picture (a translated copy at 2×, a filtered version) stretched over the original's size. Zoom and position survive the switch. `setDisplay(null)` shows the original again.
 - **Toggle buttons:** `setActionState(button, on)` colours a toolbar toggle and sets `aria-pressed`.
-- **The handle:** `open`, `close`, `go`, `prev`, `next`, `index`, `item`, `setItems`, `image`, `loaded`, `view()` (the zoom canvas), `element()`, `toolbar()` and `layer()`.
+- **The handle:** `open`, `close`, `go`, `prev`, `next`, `index`, `item`, `setItems`, `image`, `loaded`, `zoomIn`, `zoomOut`, `rotate`, `toggleFullscreen`, `play`, `pause`, `playing`, `retry`, `view()` (the zoom canvas), `element()`, `toolbar()` and `layer()`.
 
 The engine works on its own, in any box with a size:
 
 ```ts
-const view = zoomCanvas({ onSwipe: (dir) => page(dir), afterDraw: (ctx) => drawBoxes(ctx) });
+const view = zoomCanvas({ onSwipe: (dir) => page(dir), onDismiss: () => close(), afterDraw: (ctx) => drawBoxes(ctx) });
 container.append(view.element);
 view.setSource(img);                   // fits it
-view.zoomTo(2); view.fit(); view.toContent(x, y);
+view.setSource(full, { upgrade: true });   // the same picture in better quality, kept where it stands
+view.setNeighbours({ prev, next });    // drawn beside it while a swipe drags it
+view.zoomTo(2); view.fit(); view.rotate(1); view.toContent(x, y);
 ```
 
-The arithmetic is exported as pure functions: `fitZoom`, `fitted`, `zoomAround`, `wheelZoom`, `pinchView`, `toContent` and `toView`.
+The arithmetic is exported as pure functions: `fitZoom`, `fitted`, `zoomAround`, `wheelZoom`, `wheelScale`, `pinchView`, `rubberBand`, `rubberView`, `clampToBounds`, `softZoom`, `turnedSize`, `toContent` and `toView`.
 
 ## Video player
 
@@ -230,7 +259,7 @@ container.append(player.element);
   - volume, which opens on hover;
   - time, a speed menu, loop, captions (when tracks exist), AirPlay (Safari, when a target is around), picture in picture, fullscreen, and the playlist toggle.
   
-  Choose and order them with `controls: ['play', 'volume', 'time', 'speed', 'loop', 'captions', 'airplay', 'pip', 'fullscreen', 'playlist']`. They hide after 2.5 s without movement while playing, or as soon as the mouse leaves the player, and stay while the pointer is on them or a menu is open.
+  Choose and order them with `controls: ['play', 'volume', 'time', 'speed', 'quality', 'loop', 'captions', 'cast', 'airplay', 'pip', 'fullscreen', 'playlist']`. They hide after 2.5 s without movement while playing, or as soon as the mouse leaves the player, and stay while the pointer is on them or a menu is open.
 - **Time:** a click switches between elapsed and remaining (`remainingTime: true` starts with remaining). The wheel over the volume changes it.
 - **Captions:** the player draws the cues itself, above the controls while they show. With several tracks the CC button opens a language menu, and the choice is remembered (`player.captionsLang`). The track used is the chosen language, else the track marked `default`, else the page's language, else the first.
 - **Fullscreen:**
@@ -238,6 +267,17 @@ container.append(player.element);
   - On a phone, a landscape video turns the screen sideways where the browser allows it.
 - **System media controls:** the title, play and pause, seeking, and next and previous in the playlist show on the lock screen, headset keys and the browser's media hub (`mediaSession: false` turns this off). The player that played last owns them.
 - **Several players on a page:** starting one pauses the others (`autopause: false` turns this off). With `keyboard: 'global'`, only the player used last answers the keys.
+- **Streams (HLS, DASH):** the kit imports no streaming library. Give the player the one your project bundles, and it is used only for sources the browser cannot play itself (Safari plays HLS natively):
+
+  ```ts
+  import Hls from 'hls.js';
+  import * as dashjs from 'dashjs';
+  videoPlayer({ source: 'https://…/master.m3u8', engines: [hlsEngine(Hls), dashEngine(dashjs)] });
+  ```
+
+  A source is HLS by its type (`application/vnd.apple.mpegurl`) or a `.m3u8` URL, DASH by `application/dash+xml` or `.mpd`. A fatal hls.js media or network error is retried once before the error screen. Another library (shaka, a DRM player) plugs in through the same `PlayerEngine` interface: `canPlay(source, video)`, then `attach(video, source, { qualities, switched, fail })` returning `{ setQuality?, destroy }`.
+- **Quality:** a stream's levels appear in a menu with Auto, which shows the level playing ("Auto · 720p"). Plain files in several sizes go in `source.qualities: [{ src, height, label? }]`; switching keeps the time and the play state. The picked height is remembered (`player.qualityHeight`) and used for the next video. Without a remembered height, files start at the largest that fits the screen.
+- **Casting:** the cast button uses the browser's Remote Playback API (Chromecast and other devices in Chrome), with no Cast SDK, and shows only while a device is around. It hides for streams played through an engine, which a device cannot open by URL. Safari has the AirPlay button instead.
 - **A video that cannot be played** (a codec the browser lacks, a missing file) shows a message and a link to the file instead of a black box.
 - **Keys** (when the player has focus, or `keyboard: 'global'`):
   - `k` or Space: play;
@@ -272,7 +312,7 @@ const off = playerGestures(plyr.elements.container, {
 }, { seekStep: 10, formatSeek: (n) => t('seek', { n }) });
 ```
 
-The helpers are exported too: `formatTime`, `seekTo`, `seekBy`, `seekWindow` (live streams included), `bufferedEnd`, `sideOf`, `toggleFullscreen`, and `readPlayerPrefs` / `writePlayerPref`.
+The helpers are exported too: `isHls`, `isDash`, `playsNatively`, `formatTime`, `seekTo`, `seekBy`, `seekWindow` (live streams included), `bufferedEnd`, `sideOf`, `toggleFullscreen`, and `readPlayerPrefs` / `writePlayerPref`.
 
 ## Themes, palettes, presets
 

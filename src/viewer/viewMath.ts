@@ -187,3 +187,79 @@ export function flingStep(
   const [y, vy] = axis(view.y, velocity.y, b.minY, b.maxY);
   return { view: { zoom: view.zoom, x, y }, velocity: { x: vx, y: vy } };
 }
+
+// ---- Edges, rubber band, trackpad wheel and quarter turns ----------------------------------
+
+/**
+ * How far something dragged `overshoot` px past an edge actually moves: less and less the further
+ * it goes, never more than `dimension` (the iOS rubber band; `c` 0.55 like UIScrollView).
+ */
+export function rubberBand(overshoot: number, dimension: number, c = 0.55): number {
+  if (!overshoot || dimension <= 0) return 0;
+  const sign = overshoot < 0 ? -1 : 1;
+  const x = Math.abs(overshoot);
+  return sign * (1 - 1 / ((x * c) / dimension + 1)) * dimension;
+}
+
+/** The view moved back inside `panBounds` (where a released drag springs to). */
+export function clampToBounds(view: View, content: Size, viewSize: Size): View {
+  const b = panBounds(content, viewSize, view.zoom);
+  return { zoom: view.zoom, x: Math.min(b.maxX, Math.max(b.minX, view.x)), y: Math.min(b.maxY, Math.max(b.minY, view.y)) };
+}
+
+/** A position dragged past `panBounds` follows the finger with resistance (rubberBand) past the edges. */
+export function rubberView(view: View, content: Size, viewSize: Size): View {
+  const b = panBounds(content, viewSize, view.zoom);
+  const axis = (pos: number, min: number, max: number, dim: number) =>
+    pos > max ? max + rubberBand(pos - max, dim) : pos < min ? min + rubberBand(pos - min, dim) : pos;
+  return { zoom: view.zoom, x: axis(view.x, b.minX, b.maxX, viewSize.width), y: axis(view.y, b.minY, b.maxY, viewSize.height) };
+}
+
+/** A zoom pinched past [min, max] keeps moving, but more and more slowly (the zoom rubber band). */
+export function softZoom(zoom: number, min: number, max: number): number {
+  if (zoom > max && max > 0) return max * (zoom / max) ** 0.35;
+  if (zoom < min && min > 0) return min * (zoom / min) ** 0.5;
+  return zoom;
+}
+
+/**
+ * The zoom factor of one wheel event. A mouse notch (|delta| ≥ 50 px, or line and page modes)
+ * zooms 15% like wheelZoom; the small deltas of a precise wheel or a two-finger trackpad scroll
+ * zoom in proportion; a trackpad pinch (`ctrlKey` on the wheel event) follows the fingers.
+ */
+export function wheelScale(deltaY: number, deltaMode = 0, pinch = false): number {
+  if (!deltaY) return 1;
+  const px = deltaMode === 1 ? deltaY * 40 : deltaMode === 2 ? deltaY * 800 : deltaY;
+  if (pinch) return Math.exp(-Math.max(-50, Math.min(50, px)) / 100);
+  if (Math.abs(px) >= 50) return px > 0 ? 0.85 : 1.15;
+  return 1.15 ** (-px / 50);
+}
+
+/** Quarter turns clockwise, 0–3. */
+export type Turn = 0 | 1 | 2 | 3;
+
+export const normalizeTurn = (turn: number): Turn => ((((Math.round(turn) % 4) + 4) % 4) as Turn);
+
+/** The size a picture takes on screen after `turn` quarter turns: width and height swap on odd turns. */
+export const turnedSize = (size: Size, turn: number): Size =>
+  normalizeTurn(turn) % 2 ? { width: size.height, height: size.width } : { width: size.width, height: size.height };
+
+/** A content point → its place in the turned picture (both in content pixels, the turned one from its top-left). */
+export function turnPoint(size: Size, turn: number, x: number, y: number): { x: number; y: number } {
+  switch (normalizeTurn(turn)) {
+    case 1: return { x: size.height - y, y: x };
+    case 2: return { x: size.width - x, y: size.height - y };
+    case 3: return { x: y, y: size.width - x };
+    default: return { x, y };
+  }
+}
+
+/** The inverse of turnPoint: a point of the turned picture → content pixels. */
+export function unturnPoint(size: Size, turn: number, x: number, y: number): { x: number; y: number } {
+  switch (normalizeTurn(turn)) {
+    case 1: return { x: y, y: size.height - x };
+    case 2: return { x: size.width - x, y: size.height - y };
+    case 3: return { x: size.width - y, y: x };
+    default: return { x, y };
+  }
+}

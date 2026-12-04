@@ -302,6 +302,196 @@ describe('videoPlayer against Plyr', () => {
   });
 });
 
+describe('streaming engines, quality and casting', () => {
+  const made: kit.VideoPlayerHandle[] = [];
+  const make = (opts: kit.VideoPlayerOptions) => {
+    const p = kit.videoPlayer(opts);
+    document.body.append(p.element);
+    made.push(p);
+    return p;
+  };
+  afterEach(() => {
+    for (const p of made.splice(0)) {
+      p.destroy();
+      p.element.remove();
+    }
+  });
+
+  // A stand-in with the hls.js surface the adapter uses
+  const fakeHls = () => {
+    const instances: Array<Record<string, any>> = [];
+    class Hls {
+      static isSupported = () => true;
+      static Events = { MANIFEST_PARSED: 'm', LEVEL_SWITCHED: 's', ERROR: 'e' };
+      levels = [{ height: 360, bitrate: 800_000 }, { height: 720, bitrate: 2_500_000 }, { height: 1080, bitrate: 5_000_000 }];
+      currentLevel = -1;
+      handlers: Record<string, (e: string, d: Record<string, unknown>) => void> = {};
+      loaded = '';
+      media: HTMLMediaElement | null = null;
+      destroyed = false;
+      recovered = 0;
+      constructor() {
+        instances.push(this as unknown as Record<string, any>);
+      }
+      on(e: string, fn: (e: string, d: Record<string, unknown>) => void) {
+        this.handlers[e] = fn;
+      }
+      loadSource(url: string) {
+        this.loaded = url;
+      }
+      attachMedia(m: HTMLMediaElement) {
+        this.media = m;
+      }
+      recoverMediaError() {
+        this.recovered++;
+      }
+      emit(e: string, d: Record<string, unknown> = {}) {
+        this.handlers[e]?.(e, d);
+      }
+      destroy() {
+        this.destroyed = true;
+      }
+    }
+    return { Hls: Hls as unknown as kit.HlsLike, instances };
+  };
+
+  it('plays an HLS source through hls.js, with an Auto + levels quality menu', () => {
+    const { Hls, instances } = fakeHls();
+    const p = make({ playlist: ['https://cdn.test/a/master.m3u8', 'b.mp4'], engines: [kit.hlsEngine(Hls)] });
+    const hls = instances[0]!;
+    expect(hls['loaded']).toBe('https://cdn.test/a/master.m3u8');
+    expect(hls['media']).toBe(p.video);
+    const btn = p.box.querySelector<HTMLButtonElement>('.kdl-ui-player__btn--quality')!;
+    expect(btn.hidden).toBe(true);
+    hls['emit']('m');
+    expect(btn.hidden).toBe(false);
+    expect(btn.textContent).toBe('Auto');
+    expect(p.qualities().list.map((q) => q.height)).toEqual([360, 720, 1080]);
+    hls['emit']('s', { level: 1 });
+    expect(btn.textContent).toBe('Auto · 720p');
+    p.setQuality(2);
+    expect(hls['currentLevel']).toBe(2);
+    expect(btn.textContent).toBe('1080p');
+    // Another playlist entry frees the engine
+    p.select(1);
+    expect(hls['destroyed']).toBe(true);
+    expect(p.video.getAttribute('src')).toBe('b.mp4');
+  });
+
+  it('remembers the picked height and uses it for the next stream', () => {
+    const { Hls, instances } = fakeHls();
+    const store = memoryStore();
+    const first = make({ source: 'x.m3u8', store, engines: [kit.hlsEngine(Hls)] });
+    instances[0]!['emit']('m');
+    first.setQuality(1);
+    expect(store.data.get('player.qualityHeight')).toBe(720);
+    make({ source: 'y.m3u8', store, engines: [kit.hlsEngine(Hls)] });
+    instances[1]!['emit']('m');
+    expect(instances[1]!['currentLevel']).toBe(1);
+  });
+
+  it('retries a fatal media error once, then shows the error screen', () => {
+    const { Hls, instances } = fakeHls();
+    const p = make({ source: 'x.m3u8', engines: [kit.hlsEngine(Hls)] });
+    const hls = instances[0]!;
+    hls['emit']('e', { fatal: true, type: 'mediaError' });
+    expect(hls['recovered']).toBe(1);
+    expect(p.box.querySelector<HTMLElement>('.kdl-ui-player__error')?.hidden).toBe(true);
+    hls['emit']('e', { fatal: true, type: 'mediaError' });
+    expect(p.box.querySelector<HTMLElement>('.kdl-ui-player__error')?.hidden).toBe(false);
+  });
+
+  it('leaves plain files to the browser even with engines given', () => {
+    const { Hls, instances } = fakeHls();
+    const p = make({ source: 'a.mp4', engines: [kit.hlsEngine(Hls)] });
+    expect(instances).toHaveLength(0);
+    expect(p.video.getAttribute('src')).toBe('a.mp4');
+  });
+
+  it('plays DASH through dash.js and switches its quality', () => {
+    const calls: unknown[] = [];
+    const handlers: Record<string, (e: Record<string, unknown>) => void> = {};
+    const player = {
+      initialize: (v: HTMLMediaElement, url: string) => calls.push(['init', v.localName, url]),
+      on: (e: string, fn: (e: Record<string, unknown>) => void) => void (handlers[e] = fn),
+      updateSettings: (s: Record<string, unknown>) => calls.push(['settings', JSON.stringify(s)]),
+      reset: () => calls.push(['reset']),
+      getBitrateInfoListFor: () => [{ qualityIndex: 0, height: 480, bitrate: 1e6 }, { qualityIndex: 1, height: 1080, bitrate: 4e6 }],
+      setQualityFor: (_t: string, i: number) => calls.push(['quality', i]),
+    };
+    const MediaPlayer = Object.assign(() => ({ create: () => player }), { events: { STREAM_INITIALIZED: 'init', QUALITY_CHANGE_RENDERED: 'q', ERROR: 'err' } });
+    const hadMS = 'MediaSource' in globalThis;
+    if (!hadMS) (globalThis as Record<string, unknown>)['MediaSource'] = function MediaSource() {};
+    try {
+      const p = make({ source: { src: 'https://cdn.test/v.mpd' }, engines: [kit.dashEngine({ MediaPlayer } as unknown as kit.DashLike)] });
+      expect(calls).toContainEqual(['init', 'video', 'https://cdn.test/v.mpd']);
+      handlers['init']?.({});
+      expect(p.qualities().list.map((q) => q.height)).toEqual([480, 1080]);
+      p.setQuality(1);
+      expect(calls).toContainEqual(['quality', 1]);
+      p.destroy();
+      expect(calls).toContainEqual(['reset']);
+    } finally {
+      if (!hadMS) delete (globalThis as Record<string, unknown>)['MediaSource'];
+    }
+  });
+
+  it('switches between files of one video, keeping the time and the play state', () => {
+    const store = memoryStore({ 'player.qualityHeight': 720 });
+    const p = make({
+      store,
+      source: { src: 'v', qualities: [{ src: 'v360.mp4', height: 360 }, { src: 'v720.mp4', height: 720 }, { src: 'v1080.mp4', height: 1080 }] },
+    });
+    expect(p.video.getAttribute('src')).toBe('v720.mp4');
+    const btn = p.box.querySelector<HTMLButtonElement>('.kdl-ui-player__btn--quality')!;
+    expect(btn.textContent).toBe('720p');
+    let at = 42;
+    Object.defineProperty(p.video, 'currentTime', { configurable: true, get: () => at, set: (t: number) => void (at = t) });
+    Object.defineProperty(p.video, 'duration', { configurable: true, value: 100 });
+    p.setQuality(2);
+    expect(p.video.getAttribute('src')).toBe('v1080.mp4');
+    expect(store.data.get('player.qualityHeight')).toBe(1080);
+    at = 0;
+    p.video.dispatchEvent(new Event('loadedmetadata'));
+    expect(at).toBe(42);
+    // Files have no "auto"
+    p.setQuality(-1);
+    expect(p.qualities().picked).toBe(2);
+  });
+
+  it('shows the cast button only while the browser sees a device', async () => {
+    let report: ((available: boolean) => void) | null = null;
+    const remote = Object.assign(new EventTarget(), {
+      state: 'disconnected',
+      watchAvailability: (cb: (a: boolean) => void) => {
+        report = cb;
+        return Promise.resolve(7);
+      },
+      cancelWatchAvailability: vi.fn(() => Promise.resolve()),
+      prompt: vi.fn(() => Promise.resolve()),
+    });
+    const proto = HTMLMediaElement.prototype as unknown as Record<string, unknown>;
+    const had = Object.getOwnPropertyDescriptor(proto, 'remote');
+    Object.defineProperty(proto, 'remote', { configurable: true, get: () => remote });
+    try {
+      const p = make({ source: 'a.mp4' });
+      await new Promise((r) => setTimeout(r, 0));
+      const btn = p.box.querySelector<HTMLButtonElement>('.kdl-ui-player__btn--cast')!;
+      expect(btn.hidden).toBe(true);
+      report!(true);
+      expect(btn.hidden).toBe(false);
+      btn.click();
+      expect(remote.prompt).toHaveBeenCalled();
+      p.destroy();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(remote.cancelWatchAvailability).toHaveBeenCalledWith(7);
+    } finally {
+      if (had) Object.defineProperty(proto, 'remote', had);
+      else delete proto['remote'];
+    }
+  });
+});
+
 describe('playerGestures', () => {
   const setup = () => {
     vi.useFakeTimers();

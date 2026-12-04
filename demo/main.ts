@@ -376,12 +376,14 @@ function picture(width: number, height: number, hue: number, label: string): str
 
 function viewerBlock(): HTMLElement {
   const pics = [
-    { src: picture(2400, 1600, 210, 'Wide'), data: 'Wide' },
-    { src: picture(900, 2400, 280, 'Tall'), data: 'Tall' },
-    { src: picture(320, 200, 20, 'Small'), data: 'Small' },
+    { src: picture(2400, 1600, 210, 'Wide'), thumb: picture(240, 160, 210, 'Wide'), width: 2400, height: 1600, alt: 'A wide test picture', caption: 'Wide: 2400 × 1600, with its thumbnail drawn first', data: 'Wide' },
+    { src: picture(900, 2400, 280, 'Tall'), thumb: picture(90, 240, 280, 'Tall'), alt: 'A tall test picture', caption: 'Tall', data: 'Tall' },
+    { src: picture(320, 200, 20, 'Small'), alt: 'A small picture', data: 'Small' },
     // A broken original with a working fallback, as when an API-derived link fails
-    { src: 'missing.png', fallback: picture(1600, 1600, 140, 'Fallback'), data: 'Fallback' },
-  ];
+    { src: 'missing.png', fallback: picture(1600, 1600, 140, 'Fallback'), caption: 'The original fails, the fallback loads', data: 'Fallback' },
+    // Both fail: the error panel and its retry button
+    { src: 'missing-too.png', caption: 'Both fail: the error and its retry button', data: 'Broken' },
+  ] as Array<{ src: string; thumb?: string; fallback?: string; width?: number; height?: number; alt?: string; caption?: string; data: string }>;
   // The project's own render that replaces the picture in place (Kemono draws a translation here)
   const inverted = (img: HTMLImageElement, strength: number) => {
     const c = document.createElement('canvas');
@@ -399,6 +401,8 @@ function viewerBlock(): HTMLElement {
   const lb = lightbox<string>({
     items: pics,
     counter: true,
+    controls: ['zoom', 'rotate', 'slideshow', 'fullscreen'],
+    thumbnails: true,
     actions: (box) => {
       const toggle = tooltip(button({ icon: 'image', variant: 'secondary', size: 'icon', ariaLabel: 'Alternate render', onClick: () => {
         alt = !alt;
@@ -426,21 +430,23 @@ function viewerBlock(): HTMLElement {
     },
   });
   const thumbs = el('div', { className: 'demo-thumbs' }, pics.map((p, i) =>
-    el('button', { type: 'button', ariaLabel: `Open ${p.data}`, onClick: () => lb.open(i, { from: (idx) => thumbs.children[idx] ?? null }) }, [el('img', { src: p.fallback ?? p.src, alt: '' })])
+    el('button', { type: 'button', ariaLabel: `Open ${p.data}`, onClick: () => lb.open(i, { from: (idx) => thumbs.children[idx] ?? null }) }, [el('img', { src: p.thumb ?? p.fallback ?? (p.src.startsWith('data:') ? p.src : picture(160, 160, 0, '×')), alt: '' })])
   ));
   return block('Image viewer', [
     thumbs,
-    el('p', { className: 'demo-muted', textContent: 'Wheel, drag, pinch, double tap; swipe or ← → between pictures; Esc closes. The last one falls back to a second address.' }),
+    el('p', { className: 'demo-muted', textContent: 'Wheel or trackpad pinch, drag, pinch, double tap; swipe (the next picture follows) or ← →; drag down or click beside the picture to close; + − 0 1, R, P, F. The 4th falls back to a second address, the 5th shows the error with a retry.' }),
   ], `const box = lightbox({
-  items: [{ src: original, fallback: siteLink, data: link }],
+  items: [{ src: original, fallback: siteLink, thumb: small, width, height, caption, data: link }],
   counter: true,
+  controls: ['zoom', 'rotate', 'slideshow', 'fullscreen'],
+  thumbnails: true,
   actions: (box) => [myButton],          // before the close button
   layer: (box) => myPanel,               // above the picture, keys stay in it
   onChange: (i, item) => resetFor(item),
   onLoad: (img, item, box) => box.setDisplay(translated ?? null),
 });
 box.open(index, { from: (i) => thumbnails[i] })   // grows out of the thumbnail, flies back on close
-// the engine alone: zoomCanvas({ onSwipe, afterDraw }).setSource(img)`);
+// the engine alone: zoomCanvas({ onSwipe, onDismiss, afterDraw }).setSource(img)`);
 }
 
 // ---- the video player: clips recorded in the browser from an animated canvas (no files to ship) --------
@@ -505,7 +511,7 @@ function playerBlock(): HTMLElement {
     .then(([a, b]) => {
       const player = videoPlayer({
         playlist: [
-          { src: a, title: 'Clip one (8 s)', tracks: [{ src: captionsUrl, srclang: 'en', label: 'English', default: true }, { src: captionsRu, srclang: 'ru', label: 'Русский' }] },
+          { src: a, title: 'Clip one (8 s)', qualities: [{ src: a, height: 360, label: '360p (same file)' }, { src: a, height: 720, label: '720p (same file)' }], tracks: [{ src: captionsUrl, srclang: 'en', label: 'English', default: true }, { src: captionsRu, srclang: 'ru', label: 'Русский' }] },
           { src: b, title: 'Clip two (6 s)' },
         ],
         store,

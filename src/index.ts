@@ -66,6 +66,7 @@ export * from './player/prefs';
 export * from './player/gestures';
 export * from './player/player';
 export * from './player/settings';
+export * from './player/engines';
 export { playerIcon, PLAYER_ICONS } from './player/icons';
 
 export { setKitMotion, getKitMotion, motionLevel, type KitMotion } from './motion/motion';
