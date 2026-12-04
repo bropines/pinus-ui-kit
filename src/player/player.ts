@@ -151,7 +151,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   const ccBtn = ctl('captions', L('captions'), () => handle.setCaptions(!captionsOn), 'captions');
   const pipBtn = ctl('picture-in-picture-2', L('pip'), () => handle.togglePip(), 'pip');
   const fsBtn = ctl('maximize', L('fullscreen'), () => handle.toggleFullscreen(), 'fullscreen');
-  const listBtn = ctl('list-video', L('playlist'), () => setListOpen(listPanel.hidden), 'playlist');
+  const listBtn = ctl('list-video', L('playlist'), () => setListOpen(listPanel.hidden === true), 'playlist');
 
   // The seek bar: a slider the pointer can drag, with the buffered part and a hover time
   const buffered = el('div', { className: `${P}-ui-player__seek-buffered` });
