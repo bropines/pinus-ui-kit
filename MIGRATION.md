@@ -1,0 +1,86 @@
+# Migrating to userscript-ui-kit
+
+Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
+
+```sh
+npm i -D github:bropines/userscript-ui-kit#v0.1.0
+```
+
+## kemono-download-button (prefix `kdl`)
+
+With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so do the light-DOM copy, `LAYERS`, `HOST_Z_INDEX` and every class, id and data attribute (`#kdl-root`, `kdl-ui-*`, `--kdl-*`, `.kdl-scope`, `.kdl-tokens`, `data-kdl-dismiss-ignore`, `kdl-kit-styles`). The only CSS change is `--kdl-radius: 8px` instead of `0.5rem`.
+
+1. Call `configureKit` at startup, before any kit call:
+   ```ts
+   configureKit({
+     prefix: 'kdl',
+     icons: (name, cls) => icon(name as IconName, cls),   // config/icons.ts stays yours
+     strings: { close: () => t('common.close'), dismiss: () => t('common.dismiss'), notifications: () => t('common.notifications') },
+     container: () => document.body,                      // where #kdl-root lived; optional
+   });
+   ```
+2. Replace imports from `../kit` (or `src/ui/kit`) with `'userscript-ui-kit'`. The names are the same, except for these:
+   - `KIT_ROOT_ID` becomes `kitRootId()`.
+   - `kitStyles` and `lightDomKitStyles` become functions: `kitStyles()`, `lightDomKitStyles()`.
+   - `KIT_DARK_TOKENS` becomes `kitDarkTokens()`. `kitIconTokens(onPrimary, muted)` is unchanged.
+   - `kitIcon` comes from the package and uses your registry through `icons`.
+3. `ensureKit()` keeps the `<style id="kdl-kit-styles">` first in `<head>`. To mark it with `keepInHead`, pass `ensureKit({ onStyleElement: keepInHead })`.
+   On a CSP page that blocks it, the kit switches to an adopted sheet by itself.
+4. The shadow root now gets its CSS through `adoptedStyleSheets` instead of `<style id="kdl-kit-shadow-styles">`.
+   That element still appears where constructed sheets are missing. Nothing else selects it.
+5. Changes in behaviour:
+   - Dialogs and sheets close on a *click* on the overlay, not on pointerdown.
+   - The host has `all: initial !important` and the font set inline.
+   - The host follows the fullscreen element.
+   - Each component's CSS is added the first time it is drawn. Call `kitStyles()` if you need the whole sheet as a string.
+6. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
+
+## lens-translate-userscript (prefix `lt`)
+
+Lens keeps its own shadow root and host:
+
+```ts
+configureKit({
+  prefix: 'lt',
+  root: () => uiRoot(),          // the kit styles this root and portals into it; no second host
+  icons: (name, cls) => icon(name, cls),
+  strings: { close: () => t('close'), search: () => t('search'), noResults: () => t('noResults') },
+});
+```
+
+- The rules from the Lens debugging sessions are built in. Keep moving the host into the fullscreen element yourself, since with `root` the kit does not own the host.
+  - CSSOM only;
+  - px only;
+  - `data-theme`/`data-accent` on the host (`setKitTheme`, `setKitAccent`, or set them yourself);
+  - sheets close on click;
+  - no close on resize;
+  - `--lt-kb` from visualViewport, written onto your root's host (`uiRoot().host`), so you can drop your own measuring code.
+- **Languages:** `combobox({ options, value, ariaLabel, onChange })`, or `optionSetting({ mode: 'combobox', … })` to get the example line too.
+- **Schematics:** tile `preview` takes any element. Either pass your `ui/schematics.ts` renderer as is, or map your shapes to the kit's `schematic(shapes)`. The shape types are the same, plus an `accent` tone.
+  To keep your colours, pass `toneClass: (tone) => 'lt-schem--' + tone`.
+- **Live preview:** `previewSlot({ render: (frame) => { void drawPreview(frame); } })`. Returning nothing leaves the frame to your async renderer. Call `refresh()` on input (it is coalesced, or set `debounce: 150`).
+- **Locale switch:** build the settings panel with `redrawable(panel, build)` and call `localeChanged()`. Give controls a `key` (or `name`) so unsaved values survive.
+- **Theme:** `--lt-*` tokens. To map your existing `--lt-*` names, add CSS through `addKitStyles` or `applyTokens(host, map)`.
+
+## BetterFanbox (prefix `pfd`)
+
+```ts
+configureKit({ prefix: 'pfd', icons: (name, cls) => icon(name, cls), strings: { close: () => t('common.close'), /* … */ } });
+```
+
+- `src/ui/kit` goes away. Imports change as for Kemono.
+- `src/ui/colorPicker.ts` becomes `colorPicker` from the package. It has the same options plus `key`.
+  The classes become `pfd-ui-cp-*` (was `pfd-cp-*`). The eyedropper is now a real kit button, so the old `pfd-ui-button` class, which had no CSS, is gone.
+- `src/ui/previews.ts`: `paletteSwatch`, `splitSwatch`, `colorDot`, `glyph`, `cornerSample` and `backdropSample` come from the package, with classes `pfd-ui-sw-*` (was `pfd-sw-*`).
+  `dockSample`, `cornerOfScreen`, `panelPreview` and `sitePreview` stay in BetterFanbox as tile previews and `previewSlot` renderers. Wrap them in `previewSlot({ render })` and call `refresh()` instead of redrawing the whole list.
+- `src/ui/kitPalette.ts` → `paletteTokens`, `accentTokens`, `mixHex`, `readableOn` (the prefix comes from `configureKit`). Keep `setSitePalette`/`getSitePalette` in the project.
+- `PRESETS`, `parseHex`, `isDarkPalette`, `paletteVars`, `backdropLayers`, `backdropCss` and `safeImageUrl` come from the package.
+  `ACCENTS` no longer has `fanbox`: spread it, `{ fanbox: '#0096fa', ...ACCENTS }`.
+  `paletteVars` now returns a variables object. Use `paletteVarsCss(base, ':root', opts)` for the old `:root{…}` string, and `applyTokens(node, paletteVars(base))` instead of `style.cssText +=`.
+  The colour remap (`mapColor`, `themeSheets`…) is Fanbox-specific and stays.
+- `settings.ts`: `optionTiles(m, s, …)` becomes `optionTiles({ options, value, ariaLabel, onChange })`, with arrow keys now.
+  `settingRow` with `example` replaces the `.pfd-set__example` markup, and `setSettingExample(row, text)` updates it without a rerender.
+  `optionSetting` builds the whole row from `options[].example` (your `optionHints`).
+  The classes become `pfd-ui-set*`, `pfd-ui-tiles` and `pfd-ui-tile*` (were `pfd-set*`, `pfd-tiles`, `pfd-tile*`). Update `appStyles` overrides that select them.
+- Remove the moved CSS blocks (`.pfd-tiles`, `.pfd-tile`, `.pfd-sw-*`, `.pfd-cp-*`, `.pfd-mock`, `.pfd-set*`) from `src/ui/styles.ts`.
+  Keep `.pfd-lookpv` and `.pfd-sitepv`, which are BetterFanbox's own mock-ups.

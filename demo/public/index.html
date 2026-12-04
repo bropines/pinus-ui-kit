@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      A strict CSP on purpose: no inline styles allowed. The kit still renders, because it only uses
+      constructed stylesheets and the CSSOM. If the page looks right, CSP mode works.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:" />
+    <title>userscript-ui-kit demo</title>
+    <script src="./demo.js" defer></script>
+  </head>
+  <body>
+    <noscript>The demo needs JavaScript.</noscript>
+  </body>
+</html>

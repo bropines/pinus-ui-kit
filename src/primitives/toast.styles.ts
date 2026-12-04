@@ -1,0 +1,62 @@
+import { css } from '../core/css';
+import { defineStyles, type StyleDef } from '../core/registry';
+import { LAYERS } from '../layers';
+
+export const toastStyles: StyleDef = defineStyles('toast', 260, css({
+  '.__P__-ui-toaster': {
+    position: 'fixed',
+    right: '16px',
+    bottom: '16px',
+    zIndex: LAYERS.toast,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    width: '360px',
+    maxWidth: 'calc(100vw - 32px)',
+    margin: 0,
+    padding: 0,
+    listStyle: 'none',
+    pointerEvents: 'none',
+  },
+  '.__P__-ui-toast': {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '12px',
+    padding: '14px 36px 14px 16px',
+    border: '1px solid var(--__P__-border)',
+    borderRadius: 'var(--__P__-radius)',
+    background: 'var(--__P__-background)',
+    color: 'var(--__P__-foreground)',
+    boxShadow: 'var(--__P__-shadow)',
+    pointerEvents: 'auto',
+    animation: '__P__-ui-slide-up 0.2s ease-out',
+    transition: 'opacity 0.15s, transform 0.15s',
+  },
+  '.__P__-ui-toast[data-state="closed"]': { opacity: 0, transform: 'translateX(16px)' },
+  '.__P__-ui-toast--destructive': {
+    background: 'var(--__P__-destructive)',
+    color: 'var(--__P__-destructive-foreground)',
+    borderColor: 'var(--__P__-destructive)',
+  },
+  '.__P__-ui-toast__icon': { marginTop: '2px' },
+  '.__P__-ui-toast--success .__P__-ui-toast__icon': { color: 'var(--__P__-success)' },
+  '.__P__-ui-toast--warning .__P__-ui-toast__icon': { color: 'var(--__P__-warning)' },
+  '.__P__-ui-toast__text': { display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 },
+  '.__P__-ui-toast__title': { fontSize: '14px', fontWeight: 600 },
+  '.__P__-ui-toast__description': { fontSize: '13px', opacity: 0.85, overflowWrap: 'anywhere' },
+  '.__P__-ui-toast__close': {
+    position: 'absolute',
+    top: '8px',
+    right: '8px',
+    display: 'inline-flex',
+    padding: '2px',
+    borderRadius: '4px',
+    opacity: 0.6,
+  },
+  '.__P__-ui-toast__close:hover': { opacity: 1 },
+  '.__P__-ui-toast__close svg.__P__-ui-icon': { width: '14px', height: '14px' },
+  '@media (max-width: 640px)': {
+    '.__P__-ui-toaster': { left: '16px', right: '16px', width: 'auto' },
+  },
+}));

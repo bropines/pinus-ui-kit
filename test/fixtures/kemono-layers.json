@@ -1,0 +1,11 @@
+{
+  "LAYERS": {
+    "base": 1,
+    "overlay": 100,
+    "modal": 110,
+    "popover": 120,
+    "toast": 200,
+    "tooltip": 300
+  },
+  "HOST_Z_INDEX": 2147483000
+}

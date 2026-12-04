@@ -1,0 +1,66 @@
+// Icons. The project supplies its own registry through configureKit({ icons }); the kit keeps only
+// the handful it draws by itself, as shape data rendered with createElementNS (no markup strings).
+// Shapes from Lucide (https://lucide.dev), ISC license.
+
+import { getKitConfig, P } from './config';
+import { svgEl } from './dom';
+
+/** Any name the project registry (or the kit) knows. */
+export type IconName = string;
+
+type Shape = readonly [tag: 'path' | 'circle' | 'rect' | 'line' | 'polyline', attrs: Record<string, string | number>];
+
+const p = (d: string): Shape => ['path', { d }];
+
+/** The icons the kit itself uses. */
+export const KIT_ICONS: Readonly<Record<string, readonly Shape[]>> = {
+  x: [p('M18 6 6 18'), p('m6 6 12 12')],
+  check: [p('M20 6 9 17l-5-5')],
+  'chevron-down': [p('m6 9 6 6 6-6')],
+  'chevron-up': [p('m18 15-6-6-6 6')],
+  'chevrons-up-down': [p('m7 15 5 5 5-5'), p('m7 9 5-5 5 5')],
+  search: [['circle', { cx: 11, cy: 11, r: 8 }], p('m21 21-4.3-4.3')],
+  'loader-circle': [p('M21 12a9 9 0 1 1-6.219-8.56')],
+  'circle-x': [['circle', { cx: 12, cy: 12, r: 10 }], p('m15 9-6 6'), p('m9 9 6 6')],
+  'triangle-alert': [p('m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'), p('M12 9v4'), p('M12 17h.01')],
+  info: [['circle', { cx: 12, cy: 12, r: 10 }], p('M12 16v-4'), p('M12 8h.01')],
+  pipette: [p('m2 22 1-1h3l9-9'), p('M3 21v-3l9-9'), p('m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z')],
+  image: [['rect', { width: 18, height: 18, x: 3, y: 3, rx: 2, ry: 2 }], ['circle', { cx: 9, cy: 9, r: 2 }], p('m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21')],
+};
+
+/** Draws one of KIT_ICONS, or null for an unknown name. */
+export function builtinIcon(name: string, className: string): SVGSVGElement | null {
+  const shapes = KIT_ICONS[name];
+  if (!shapes) return null;
+  const node = svgEl('svg', {
+    class: className,
+    xmlns: 'http://www.w3.org/2000/svg',
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 2,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+  for (const [tag, attrs] of shapes) node.appendChild(svgEl(tag, attrs));
+  return node;
+}
+
+function addClasses(node: Element, className: string): void {
+  for (const c of className.split(/\s+/)) if (c) node.classList.add(c);
+}
+
+/**
+ * Kit-styled icon (`<prefix>-ui-icon`): the project's registry first, then the kit's own.
+ * An unknown name gives an empty, sized svg rather than throwing.
+ */
+export function kitIcon(name: string, extra?: string): SVGElement {
+  const className = [`${P}-ui-icon`, extra].filter(Boolean).join(' ');
+  const own = getKitConfig().icons?.(name, className);
+  if (own) {
+    addClasses(own, className);
+    return own;
+  }
+  return builtinIcon(name, className) ?? svgEl('svg', { class: className, viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+}

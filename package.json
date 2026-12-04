@@ -1,0 +1,38 @@
+{
+  "name": "userscript-ui-kit",
+  "version": "0.1.0",
+  "description": "A shadcn-style DOM UI kit for userscripts and browser extensions: CSSOM only, px only, project-set class prefix, no runtime dependencies.",
+  "license": "MIT",
+  "author": "bropines",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bropines/userscript-ui-kit.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "demo": "vite build --config demo/vite.config.ts",
+    "demo:dev": "vite --config demo/vite.config.ts",
+    "check": "npm run typecheck && npm test && npm run demo"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "happy-dom": "^20.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.0.0",
+    "vitest": "^4.0.0"
+  }
+}

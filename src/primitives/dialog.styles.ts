@@ -1,0 +1,63 @@
+import { css } from '../core/css';
+import { defineStyles, type StyleDef } from '../core/registry';
+import { LAYERS } from '../layers';
+
+export const dialogStyles: StyleDef = defineStyles('dialog', 220, css({
+  '.__P__-ui-overlay': {
+    position: 'fixed',
+    inset: 0,
+    zIndex: LAYERS.overlay,
+    background: 'var(--__P__-overlay)',
+    animation: '__P__-ui-fade-in 0.15s ease-out',
+  },
+  '.__P__-ui-dialog': {
+    position: 'fixed',
+    inset: 0,
+    zIndex: LAYERS.modal,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    width: 'calc(100% - 32px)',
+    height: 'fit-content',
+    maxHeight: 'calc(calc(100 * var(--__P__-vh, 1vh)) - 32px)',
+    margin: 'auto',
+    padding: '24px',
+    border: '1px solid var(--__P__-border)',
+    borderRadius: 'var(--__P__-radius)',
+    background: 'var(--__P__-background)',
+    color: 'var(--__P__-foreground)',
+    boxShadow: 'var(--__P__-shadow)',
+    outline: 'none',
+    animation: '__P__-ui-pop-in 0.15s ease-out',
+  },
+  '.__P__-ui-dialog--sm': { maxWidth: '400px' },
+  '.__P__-ui-dialog--md': { maxWidth: '512px' },
+  '.__P__-ui-dialog--lg': { maxWidth: '720px' },
+  '.__P__-ui-dialog--xl': { maxWidth: '960px' },
+  '.__P__-ui-dialog__header': { display: 'flex', flexDirection: 'column', gap: '6px', paddingRight: '24px' },
+  '.__P__-ui-dialog__title': { fontSize: '18px', fontWeight: 600, lineHeight: 1.2, letterSpacing: '-0.01em' },
+  '.__P__-ui-dialog__description': { fontSize: '14px', color: 'var(--__P__-muted-foreground)' },
+  '.__P__-ui-dialog__body': { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', margin: '0 -4px', padding: '0 4px' },
+  '.__P__-ui-dialog__footer': {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: '8px',
+  },
+  '.__P__-ui-dialog__footer[hidden]': { display: 'none' },
+  '.__P__-ui-dialog__close': {
+    position: 'absolute',
+    top: '16px',
+    right: '16px',
+    display: 'inline-flex',
+    padding: '2px',
+    borderRadius: '4px',
+    color: 'var(--__P__-foreground)',
+    opacity: 0.7,
+    transition: 'opacity 0.15s',
+  },
+  '.__P__-ui-dialog__close:hover': { opacity: 1 },
+  '@media (max-width: 640px)': {
+    '.__P__-ui-dialog__footer': { flexDirection: 'column-reverse', alignItems: 'stretch' },
+  },
+}));
