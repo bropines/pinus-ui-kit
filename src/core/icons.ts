@@ -30,6 +30,7 @@ export const KIT_ICONS: Readonly<Record<string, readonly Shape[]>> = {
   copy: [['rect', { width: 14, height: 14, x: 8, y: 8, rx: 2, ry: 2 }], p('M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2')],
   plus: [p('M5 12h14'), p('M12 5v14')],
   minus: [p('M5 12h14')],
+  eye: [p('M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0'), ['circle', { cx: 12, cy: 12, r: 3 }]],
   image: [['rect', { width: 18, height: 18, x: 3, y: 3, rx: 2, ry: 2 }], ['circle', { cx: 9, cy: 9, r: 2 }], p('m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21')],
 };
 

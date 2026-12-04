@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      The player on real HLS and DASH streams through hls.js and dash.js. The same strict CSP as the
+      main demo (no inline styles), plus the two public test-stream hosts for this page only.
+      hls.js and dash.js fetch the manifests and segments (connect-src) and hand them to the video
+      through MediaSource (a blob: URL in media-src).
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; media-src 'self' blob: https://test-streams.mux.dev https://dash.akamaized.net; connect-src 'self' https://test-streams.mux.dev https://dash.akamaized.net; worker-src 'self' blob:" />
+    <title>pinus-ui-kit: streams</title>
+    <script src="./streams.js" defer></script>
+  </head>
+  <body>
+    <noscript>The page needs JavaScript.</noscript>
+  </body>
+</html>

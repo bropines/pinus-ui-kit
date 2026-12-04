@@ -676,7 +676,14 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   };
   const qualityLabel = (q: PlayerQuality | undefined) =>
     !q ? L('auto') : q.label || (q.height ? `${q.height}p` : q.bitrate ? `${Math.round(q.bitrate / 1000)} kbps` : `#${q.id + 1}`);
-  const byHeight = () => [...qualities].sort((a, b) => (b.height ?? b.bitrate ?? 0) - (a.height ?? a.bitrate ?? 0));
+  // Streams often carry two levels of one height (DASH ladders do): the bitrate tells them apart
+  const nameOf = (q: PlayerQuality | undefined) => {
+    const text = qualityLabel(q);
+    const twin = !!q?.bitrate && qualities.some((o) => o !== q && qualityLabel(o) === text);
+    return twin && q?.bitrate ? `${text} · ${Math.round(q.bitrate / 1000)} kbps` : text;
+  };
+  const byHeight = () =>
+    [...qualities].sort((a, b) => (b.height ?? b.bitrate ?? 0) - (a.height ?? a.bitrate ?? 0) || (b.bitrate ?? 0) - (a.bitrate ?? 0));
   const qualityList = el('div', { className: `${P}-ui-player__menu` });
   qualityList.setAttribute('role', 'menu');
   let qualityMenu: PopoverHandle | null = null;
@@ -696,7 +703,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       });
       return item;
     };
-    qualityList.replaceChildren(...(fileQualities ? [] : [entry(L('auto'), -1)]), ...byHeight().map((q) => entry(qualityLabel(q), q.id)));
+    qualityList.replaceChildren(...(fileQualities ? [] : [entry(L('auto'), -1)]), ...byHeight().map((q) => entry(nameOf(q), q.id)));
     qualityMenu ??= popover({
       trigger: qualityBtn,
       side: 'top',
@@ -1284,9 +1291,10 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       if (id >= 0 && !q) return;
       if (id < 0 && fileQualities) return;
       qualityPicked = id;
-      if (q?.height) {
+      // Auto is a choice too: 0 forgets the height, so the next stream starts in auto
+      if (q?.height || id < 0) {
         try {
-          store?.set(heightKey, q.height);
+          store?.set(heightKey, q?.height ?? 0);
         } catch {
           // not remembered
         }

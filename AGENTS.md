@@ -28,7 +28,7 @@ src/root.ts      the kit's shadow host for overlays (zero-size, fixed; follows f
 src/behaviors/   dismissable layer stack, focus trap, modal + lockPageScroll, position (computePosition), redraw
 src/primitives/  one component per file + its <name>.styles.ts
 src/motion/      motion tokens (M), setKitMotion, exit (closed overlays linger), one *-motion def per component
-src/settings/    tiles, rows, colour picker, swatches, live preview, schematics
+src/settings/    tiles, rows, colour picker, swatches, live preview, schematics, page mock + hold-to-peek (theme pickers)
 src/theme/       palettes, colour maths, backdrop
 src/viewer/      zoomCanvas + lightbox (image viewer), viewMath, frames
 src/player/      videoPlayer, playerGestures, prefs + labels, playerSettings, media helpers, icons
@@ -60,7 +60,7 @@ test/            vitest + happy-dom
 ## Adding a component
 
 1. Create `src/primitives/<name>.ts` (or the module's folder) and `<name>.styles.ts` with `defineStyles('<id>', <order>, css({...}))`. Call `useStyles(...)` inside the component function, so the CSS loads only when the component is drawn.
-2. **Style order** decides the cascade: tokens 10–19, base 20, primitives 100–360 in steps of 10, settings 400–450, viewer 460–465, player 470–475. A component's motion def is its order + 5 (`button` 100 → `button-motion` 105). Take the next free slot.
+2. **Style order** decides the cascade: tokens 10–19, base 20, primitives 100–360 in steps of 10, settings 400–459 (page-mock 452, peek 454), viewer 460–465, player 470–475. A component's motion def is its order + 5 (`button` 100 → `button-motion` 105). Take the next free slot.
 3. Export the component and its option and handle types from `src/index.ts`.
 4. Add a demo block in `demo/main.ts` that shows every state.
 5. Document it in README.md: a line in "Components", or its own section if it is a module.
@@ -95,10 +95,11 @@ The kit runs inside other people's pages, so keep its footprint small:
 - **Captions** are drawn by the player above the controls, except in iPhone video-only fullscreen, where the browser draws them.
 - **Where the Fullscreen API is missing (iPhone),** the player fills the window itself.
 - **Media Session:** the player that played last owns it (metadata, action handlers, `playbackState`).
-- **Formats:** plain files (mp4, webm) work everywhere, and HLS works natively in Safari. Elsewhere HLS and DASH go through engines (`src/player/engines.ts`): `hlsEngine(Hls)` and `dashEngine(dashjs)` take the library the project bundles, so the kit never imports one. Other libraries implement `PlayerEngine`.
-- **Quality:** a menu for stream levels (with Auto) and for files in several sizes (`source.qualities`). The picked height is remembered.
+- **Formats:** plain files (mp4, webm) work everywhere, and HLS works natively in Safari. Elsewhere HLS and DASH go through engines (`src/player/engines.ts`): `hlsEngine(Hls)` and `dashEngine(dashjs)` take the library the project bundles, so the kit never imports one. Other libraries implement `PlayerEngine`. Chrome plays HLS natively too (it answers `canPlayType` with "maybe") but without levels, so hls.js wins everywhere except Safari (told apart by its AirPlay event).
+- **Quality:** a menu for stream levels (with Auto) and for files in several sizes (`source.qualities`). The picked height is remembered; picking Auto forgets it (stores 0). Two levels of one height (DASH ladders have them) show their bitrate.
 - **Casting:** through the Remote Playback API. Never through the Cast SDK, which is a remote script that Greasy Fork and CSP forbid.
-- **Never verified on real devices:** screen rotation, lock-screen buttons, AirPlay, casting. The hls.js and dash.js adapters are tested against stand-ins with the libraries' API, not the real libraries.
+- **Never verified on real devices:** screen rotation, lock-screen buttons, AirPlay, casting.
+- **Verified with the real libraries** (Dec 2026, Chrome 156): hls.js 1.7.4 and dash.js 5.3.0 (dev dependencies) on public streams in `demo/public/streams.html` (`demo/streams.ts`, built by `npm run demo`): playback, the quality menu, picking a level, Auto, the remembered height after a reload, seeking, switching source and destroy. dash.js 4.7.4 was checked by types only. The stand-ins in `test/player.test.ts` follow what the real libraries sent: hls.js event names and free-text `NAME`s, dash.js 5 representations (`absoluteIndex`, `newRepresentation` in the switch event), dash.js 4 typings.
 
 ## Checking a change
 
@@ -123,5 +124,4 @@ Look at anything visible in a real browser: build the demo (`npm run demo`) and 
 
 ## Open work
 
-- Kemono's theme "peek" preview (`src/ui/settings/themePreview.ts` in Kemono) is not in the kit yet.
-- Check the hls.js and dash.js adapters with the real libraries and real streams.
+- The streaming adapters are checked in Chrome only: run `demo/streams.html` in Firefox and Safari (native HLS there), and dash.js 4 on a real stream.

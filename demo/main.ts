@@ -47,6 +47,10 @@ import {
   paletteSwatch,
   popover,
   previewSlot,
+  pageMock,
+  peekButton,
+  type PageMockPage,
+  type PageMockVariant,
   progress,
   redrawable,
   schematic,
@@ -147,6 +151,8 @@ body { margin: 0; }
 .demo-lb-panel { position: absolute; left: 16px; bottom: 16px; width: 240px; padding: 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--uik-border); border-radius: var(--uik-radius); background: var(--uik-background); box-shadow: var(--uik-shadow); }
 .demo-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
 .demo-list > div { padding: 6px 8px; border-radius: 6px; background: var(--uik-muted); font-size: 13px; }
+.demo-pm-list { align-items: flex-start; gap: 14px; }
+.demo-pm { display: flex; align-items: flex-start; gap: 2px; }
 .demo-skel { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .demo-skel .uik-ui-skeleton { display: block; }
 `
@@ -449,6 +455,57 @@ box.open(index, { from: (i) => thumbnails[i] })   // grows out of the thumbnail,
 // the engine alone: zoomCanvas({ onSwipe, onDismiss, afterDraw }).setSource(img)`);
 }
 
+// ---- theme previews: a mini page per theme, and hold the eye to see the real page in it ----------------
+function themePreviewBlock(): HTMLElement {
+  const themes: Array<{ id: string; variant?: PageMockVariant; page?: PageMockPage; caption: string }> = [
+    { id: 'nord', caption: 'Nord' },
+    { id: 'sepia', page: 'post', variant: 'reader', caption: 'Sepia, reader column' },
+    { id: 'rose', variant: 'dense', caption: 'Rose, dense grid' },
+    { id: 'forest', page: 'profile', variant: 'compact-profile', caption: 'Forest, slim profile' },
+    { id: 'dusk', variant: 'rail', caption: 'Dusk, icon rail' },
+    { id: 'coffee', variant: 'dim', caption: 'Coffee, seen posts dimmed' },
+  ];
+  const list = () =>
+    el('div', { className: 'demo-row demo-pm-list' }, themes.map((t) => {
+      const p = PRESETS.find((x) => x.id === t.id);
+      const mock = pageMock({
+        page: t.page ?? 'grid',
+        variant: t.variant ?? null,
+        colors: p ? { bg: p.bg, surface: p.surface, text: p.text, accent: p.accent } : {},
+        radius: `${state.radius * 2}px`,
+        gap: '12px',
+        caption: t.caption,
+      });
+      const eye = peekButton({
+        ariaLabel: `Preview ${t.caption} on this page`,
+        title: 'Hold to see the page with this theme',
+        hint: `Previewing ${t.caption}`,
+        onStart: () => {
+          paint(scope, `preset:${t.id}`);
+          const host = getKitHost();
+          if (p) applyPalette(host, p);
+        },
+        onEnd: () => applyTheme(),
+      });
+      return el('div', { className: 'demo-pm' }, [mock, eye]);
+    }));
+  const open = button({ label: 'Open in a dialog', variant: 'outline', size: 'sm' });
+  open.addEventListener('click', () => {
+    const d = dialog({ title: 'Themes', description: 'Hold an eye: the dialog fades and the page shows the theme.', content: () => [list()] });
+    d.open();
+  });
+  return block('Theme previews', [
+    list(),
+    row(open, el('span', { className: 'demo-muted', textContent: 'Hold an eye (mouse, finger, Space or Enter).' })),
+  ], `pageMock({ page: 'grid', variant: 'dense', colors: { bg, surface, text, accent }, radius: '12px', gap: '16px', caption })
+peekButton({
+  ariaLabel: 'Preview Dense grid on this page',
+  hint: 'Previewing Dense grid',            // a pill at the bottom while held
+  onStart: () => applyTheme(theme),          // put it on the real page
+  onEnd: () => removeTheme(theme),           // always follows onStart
+})   // the kit's dialogs, sheets and popovers fade while it is held; stopPeek() ends it`);
+}
+
 // ---- the video player: clips recorded in the browser from an animated canvas (no files to ship) --------
 function recordClip(seconds: number, hue: number, label: string): Promise<string> {
   const c = document.createElement('canvas');
@@ -646,6 +703,7 @@ const t = toast({ title: 'Working…', variant: 'loading' }); t.update({ title: 
 kbd(['Ctrl', 'K'])
 tabs({ items: [{ value: 'a', label: 'Account', content: () => nodes }] })
 scrollArea({ maxHeight: '96px', children })`),
+    themePreviewBlock(),
     viewerBlock(),
     playerBlock(),
     block('Loading and empty', [

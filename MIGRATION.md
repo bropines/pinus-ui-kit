@@ -3,14 +3,14 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.5.1
+npm i -D github:bropines/pinus-ui-kit#v0.6.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
 
 ## The rename (0.3.0)
 
-The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.5.1` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
+The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.6.0` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
 
 ## kemono-download-button (prefix `kdl`)
 
@@ -67,7 +67,13 @@ With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so 
    - **0.4.0:** Kemono's Plyr ran with `keyboard: { global: true }`, so its keys worked without focusing the player. Pass `keyboard: 'global'` to keep that. With several players on a page, only the one used last answers. Outside the player the arrows, Home and End stay the site's (its next-post keys keep working); inside it they seek and change the volume, before the site sees them.
    - **0.4.0:** new labels: `captionsOff`, `airplay`, `remaining`, `error`, `openFile`. Without them the English defaults show.
    - **0.5.0:** new labels `cast`, `quality` and `auto`. The quality and cast buttons appear on their own when they apply; Kemono's plain mp4 files need nothing.
-8. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
+   - **0.6.0:** with `hlsEngine`, hls.js now plays HLS everywhere but Safari (Chrome's own HLS has no levels to pick). Picking Auto in the quality menu forgets the remembered height. Kemono passes no engines, so nothing changes for it.
+8. **Theme previews (0.6.0):** `src/ui/settings/themePreview.ts` keeps only what is Kemono's (`compileTheme`, `scopeSelector`, the preset table, `pageDefaults()`, the i18n names) and hands the drawing to the kit:
+   - `themeThumbnail(theme)` becomes `pageMock({ page, variant, colors, radius: v['--kdl-radius'], gap: v['--kdl-grid-gap'], font: v['--kdl-font'], caption })`. The page `creator` is now `profile`, and the variant `creator-compact` is now `compact-profile`. `colors` takes `{ bg, surface, text, muted, accent }` from `theme.vars['--kdl-site-*']` over `pageDefaults()`; `muted` falls back to `text` by itself.
+   - `peekButton(theme)` becomes the kit's `peekButton({ ariaLabel, title, disabled: !applies, disabledTitle, hint, onStart, onEnd })`. `onStart` adds the `<style id="kdl-peek-theme">` with the compiled theme, and `onEnd` removes it. The kit fades the dialog and shows the hint itself, so drop the `kdl-peek` class on the root, `peekHint` and `themePreviewStyles`.
+   - Call the kit's `stopPeek()` where Kemono called its own.
+   - Classes change from `kdl-tp*` to `kdl-ui-pm*`, and from `kdl-tp-peek*` to `kdl-ui-peek*`.
+9. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
 
 ## lens-translate-userscript (prefix `lt`)
 

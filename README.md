@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.5.1
+npm i -D github:bropines/pinus-ui-kit#v0.6.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -169,6 +169,29 @@ form.append(
 - `previewSlot({ render, caption, stage, debounce })` returns `{ element, frame, refresh, flush }`. Return nodes from `render` and they replace the frame's content. Return nothing and the frame is yours to fill, for async renderers such as Lens's canvas.
 - `colorPicker({ value, ariaLabel, swatches, onInput, onChange })` is a picker in the kit's theme: an SV square, a hue strip, a hex field, the EyeDropper where the browser has one, and swatches. It is live while picking, and `onChange` fires once on close.
 
+### Theme pickers: a mini page and hold to peek
+
+```ts
+const card = pageMock({
+  page: 'grid',                                  // 'grid' | 'post' | 'profile'
+  variant: 'dense',                              // what a structural preset does, drawn small
+  colors: { bg, surface, text, muted, accent },  // missing ones come from the kit theme
+  radius: theme.vars['--radius'], gap: '16px',   // the full-size values; drawn scaled down
+  caption: 'More, smaller cards',
+});
+const eye = peekButton({
+  ariaLabel: `Preview ${name} on this page`,
+  title: 'Hold to see the page with this theme',
+  hint: `Previewing ${name}`,                    // a pill at the bottom while held
+  disabled: !appliesHere, disabledTitle: 'This theme does not apply to this page',
+  onStart: () => putThemeOnPage(theme),
+  onEnd: () => takeThemeOff(theme),              // always follows an onStart
+});
+```
+
+- `pageMock` draws a 152 × 96 px page (120 × 76 on narrow screens): sidebar, header, banner, then cards, a post or a profile. Variants: `dense`, `rail`, `compact-header`, `reader`, `compact-profile` and `dim`. It is plain markup and CSS, so a list of dozens of themes stays cheap. `mockLength(value, factor, max)` is the scaling it uses for radius and gap.
+- `peekButton` is an eye button you press and hold (mouse, finger, Space or Enter). While it is held, the kit's dialogs, sheets and popovers fade out so the page shows through; give your own panels the class `<prefix>-peek-hide` to fade them too. Letting go, losing focus, switching tabs or pressing Escape ends the peek; Escape then goes no further, so the dialog stays open. Only one peek runs at a time, and `stopPeek()` ends it from outside (call it when your settings dialog closes).
+
 ## Image viewer
 
 `lightbox` is a full-screen viewer for a list of pictures. Your project fills its two slots:
@@ -267,7 +290,7 @@ container.append(player.element);
   - On a phone, a landscape video turns the screen sideways where the browser allows it.
 - **System media controls:** the title, play and pause, seeking, and next and previous in the playlist show on the lock screen, headset keys and the browser's media hub (`mediaSession: false` turns this off). The player that played last owns them.
 - **Several players on a page:** starting one pauses the others (`autopause: false` turns this off). With `keyboard: 'global'`, only the player used last answers the keys.
-- **Streams (HLS, DASH):** the kit imports no streaming library. Give the player the one your project bundles, and it is used only for sources the browser cannot play itself (Safari plays HLS natively):
+- **Streams (HLS, DASH):** the kit imports no streaming library. Give the player the one your project bundles, and it is used for sources the browser cannot play itself, and for HLS in every browser but Safari (Chrome's native HLS has no levels to pick; Safari's keeps AirPlay):
 
   ```ts
   import Hls from 'hls.js';
@@ -275,7 +298,7 @@ container.append(player.element);
   videoPlayer({ source: 'https://…/master.m3u8', engines: [hlsEngine(Hls), dashEngine(dashjs)] });
   ```
 
-  A source is HLS by its type (`application/vnd.apple.mpegurl`) or a `.m3u8` URL, DASH by `application/dash+xml` or `.mpd`. A fatal hls.js media or network error is retried once before the error screen. Another library (shaka, a DRM player) plugs in through the same `PlayerEngine` interface: `canPlay(source, video)`, then `attach(video, source, { qualities, switched, fail })` returning `{ setQuality?, destroy }`.
+  A source is HLS by its type (`application/vnd.apple.mpegurl`) or a `.m3u8` URL, DASH by `application/dash+xml` or `.mpd`. A fatal hls.js media or network error is retried once before the error screen. Another library (shaka, a DRM player) plugs in through the same `PlayerEngine` interface: `canPlay(source, video)`, then `attach(video, source, { qualities, switched, fail })` returning `{ setQuality?, destroy }`. The demo's `streams.html` page plays public HLS and DASH test streams through hls.js and dash.js.
 - **Quality:** a stream's levels appear in a menu with Auto, which shows the level playing ("Auto · 720p"). Plain files in several sizes go in `source.qualities: [{ src, height, label? }]`; switching keeps the time and the play state. The picked height is remembered (`player.qualityHeight`) and used for the next video. Without a remembered height, files start at the largest that fits the screen.
 - **Casting:** the cast button uses the browser's Remote Playback API (Chromecast and other devices in Chrome), with no Cast SDK, and shows only while a device is around. It hides for streams played through an engine, which a device cannot open by URL. Safari has the AirPlay button instead.
 - **A video that cannot be played** (a codec the browser lacks, a missing file) shows a message and a link to the file instead of a black box.

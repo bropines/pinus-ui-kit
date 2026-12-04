@@ -81,20 +81,31 @@ export interface HlsInstanceLike {
 }
 
 /**
- * HLS through hls.js where the browser lacks it (everything but Safari):
+ * Safari's own HLS: it keeps AirPlay, the lock screen and iPhone fullscreen, so it beats hls.js there.
+ * Chrome (since 2025) plays HLS natively too, but without levels to pick, so hls.js beats it.
+ */
+const appleHls = (video: HTMLVideoElement): boolean =>
+  typeof window !== 'undefined' &&
+  typeof (window as Window & { WebKitPlaybackTargetAvailabilityEvent?: unknown }).WebKitPlaybackTargetAvailabilityEvent === 'function' &&
+  playsNatively(video, 'application/vnd.apple.mpegurl');
+
+/**
+ * HLS through hls.js everywhere but Safari (which plays it natively, with AirPlay):
  * `videoPlayer({ engines: [hlsEngine(Hls)] })` with `import Hls from 'hls.js'`.
  * Network and media errors are retried once before the error screen.
  */
 export function hlsEngine(Hls: HlsLike, config: Record<string, unknown> = {}): PlayerEngine {
   return {
     name: 'hls.js',
-    canPlay: (source, video) => isHls(source) && !playsNatively(video, 'application/vnd.apple.mpegurl') && Hls.isSupported(),
+    canPlay: (source, video) => isHls(source) && !appleHls(video) && Hls.isSupported(),
     attach(video, source, context) {
       const hls = new Hls(config);
       let retried = false;
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        // The playlist's NAME is free text ("720", or "380" on a 288-line level): the height is the
+        // truth when there is one, and the menu writes it as "288p" like the other engines
         context.qualities(
-          hls.levels.map((level, id) => ({ id, height: level.height, bitrate: level.bitrate, label: level.name })),
+          hls.levels.map((level, id) => ({ id, height: level.height, bitrate: level.bitrate, label: level.height ? undefined : level.name })),
           -1
         );
       });
@@ -124,7 +135,17 @@ export function hlsEngine(Hls: HlsLike, config: Record<string, unknown> = {}): P
 
 // ---- dash.js ----
 
-/** The part of dash.js the adapter uses (4.x; 5.x through its compatible calls). */
+/** A video representation as dash.js 5 reports it. */
+export interface DashRepresentationLike {
+  /** Stable for the stream: the player's quality id. */
+  absoluteIndex?: number;
+  index?: number;
+  id?: string;
+  height?: number;
+  bandwidth?: number;
+}
+
+/** The part of dash.js the adapter uses: 5.x (representations) and 4.x (bitrate infos). */
 export interface DashLike {
   MediaPlayer: {
     (): { create(): DashPlayerLike };
@@ -133,44 +154,61 @@ export interface DashLike {
 }
 export interface DashPlayerLike {
   initialize(view: HTMLMediaElement, url: string, autoPlay: boolean): void;
-  on(event: string, listener: (e: Record<string, unknown>) => void): void;
+  // `unknown`: dash.js types every event payload apart (4.x has no catch-all overload), and an event
+  // object has no index signature; the adapter reads the payload as a record
+  on(event: string, listener: (e: unknown) => void): void;
   updateSettings(settings: Record<string, unknown>): void;
   reset(): void;
+  // 4.x
   getBitrateInfoListFor?(type: 'video'): Array<{ qualityIndex: number; height?: number; bitrate?: number }>;
   setQualityFor?(type: 'video', index: number, forceReplace?: boolean): void;
-  getRepresentationsByType?(type: 'video'): Array<{ index?: number; absoluteIndex?: number; height?: number; bandwidth?: number }>;
+  // 5.x
+  getRepresentationsByType?(type: 'video'): DashRepresentationLike[];
+  setRepresentationForTypeById?(type: 'video', id: string, forceReplace?: boolean): void;
   setRepresentationForTypeByIndex?(type: 'video', index: number, forceReplace?: boolean): void;
 }
 
 /** DASH through dash.js: `videoPlayer({ engines: [dashEngine(dashjs)] })` with `import * as dashjs from 'dashjs'`. */
 export function dashEngine(dashjs: DashLike, settings: Record<string, unknown> = {}): PlayerEngine {
   const auto = (on: boolean) => ({ streaming: { abr: { autoSwitchBitrate: { video: on } } } });
+  // 5.x: a representation's id for the player. absoluteIndex stays put while the list dash.js
+  // returns can shrink (settings filter it), so it is not a position in that list.
+  const repId = (r: DashRepresentationLike, i: number) => r.absoluteIndex ?? r.index ?? i;
   return {
     name: 'dash.js',
     canPlay: (source, video) => isDash(source) && !playsNatively(video, 'application/dash+xml') && typeof MediaSource === 'function',
     attach(video, source, context) {
       const events = dashjs.MediaPlayer.events;
       const player = dashjs.MediaPlayer().create();
+      const v4 = typeof player.getBitrateInfoListFor === 'function';
       player.updateSettings(settings);
       player.on(events.STREAM_INITIALIZED, () => {
-        const v4 = player.getBitrateInfoListFor?.('video');
-        const v5 = v4 ? undefined : player.getRepresentationsByType?.('video');
         const list = v4
-          ? v4.map((q) => ({ id: q.qualityIndex, height: q.height, bitrate: q.bitrate }))
-          : (v5 ?? []).map((r, i) => ({ id: r.absoluteIndex ?? r.index ?? i, height: r.height, bitrate: r.bandwidth }));
+          ? (player.getBitrateInfoListFor?.('video') ?? []).map((q) => ({ id: q.qualityIndex, height: q.height, bitrate: q.bitrate }))
+          : (player.getRepresentationsByType?.('video') ?? []).map((r, i) => ({ id: repId(r, i), height: r.height, bitrate: r.bandwidth }));
         context.qualities(list, -1);
       });
-      player.on(events.QUALITY_CHANGE_RENDERED, (e) => {
-        if (e['mediaType'] === 'video' && typeof e['newQuality'] === 'number') context.switched(e['newQuality']);
+      player.on(events.QUALITY_CHANGE_RENDERED, (event: unknown) => {
+        const e = (event ?? {}) as Record<string, unknown>;
+        if (e['mediaType'] !== 'video') return;
+        // 4.x reports the index, 5.x the representation
+        const rep = e['newRepresentation'] as DashRepresentationLike | null | undefined;
+        if (typeof e['newQuality'] === 'number') context.switched(e['newQuality']);
+        else if (rep && typeof rep === 'object') context.switched(repId(rep, -1));
       });
-      player.on(events.ERROR, (e) => context.fail(e));
+      player.on(events.ERROR, (e: unknown) => context.fail(e));
       player.initialize(video, source.src, false);
       return {
         setQuality(id) {
           if (id < 0) return player.updateSettings(auto(true));
           player.updateSettings(auto(false));
-          if (player.setQualityFor) player.setQualityFor('video', id, true);
-          else player.setRepresentationForTypeByIndex?.('video', id, true);
+          if (v4) return player.setQualityFor?.('video', id, true);
+          const reps = player.getRepresentationsByType?.('video') ?? [];
+          const at = reps.findIndex((r, i) => repId(r, i) === id);
+          const rep = reps[at];
+          if (!rep) return;
+          if (rep.id != null && player.setRepresentationForTypeById) player.setRepresentationForTypeById('video', rep.id, true);
+          else player.setRepresentationForTypeByIndex?.('video', at, true);
         },
         destroy: () => player.reset(),
       };

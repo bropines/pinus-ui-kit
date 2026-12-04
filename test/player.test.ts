@@ -317,13 +317,14 @@ describe('streaming engines, quality and casting', () => {
     }
   });
 
-  // A stand-in with the hls.js surface the adapter uses
+  // A stand-in with the hls.js surface the adapter uses, shaped like hls.js 1.7 on a real stream
+  // (test-streams.mux.dev): NAME attributes are bare numbers that need not match the height
   const fakeHls = () => {
     const instances: Array<Record<string, any>> = [];
     class Hls {
       static isSupported = () => true;
-      static Events = { MANIFEST_PARSED: 'm', LEVEL_SWITCHED: 's', ERROR: 'e' };
-      levels = [{ height: 360, bitrate: 800_000 }, { height: 720, bitrate: 2_500_000 }, { height: 1080, bitrate: 5_000_000 }];
+      static Events = { MANIFEST_PARSED: 'hlsManifestParsed', LEVEL_SWITCHED: 'hlsLevelSwitched', ERROR: 'hlsError' };
+      levels = [{ height: 360, bitrate: 800_000, name: '380' }, { height: 720, bitrate: 2_500_000, name: '720' }, { height: 1080, bitrate: 5_000_000, name: '1080' }];
       currentLevel = -1;
       handlers: Record<string, (e: string, d: Record<string, unknown>) => void> = {};
       loaded = '';
@@ -346,7 +347,8 @@ describe('streaming engines, quality and casting', () => {
         this.recovered++;
       }
       emit(e: string, d: Record<string, unknown> = {}) {
-        this.handlers[e]?.(e, d);
+        const name = { m: Hls.Events.MANIFEST_PARSED, s: Hls.Events.LEVEL_SWITCHED, e: Hls.Events.ERROR }[e] ?? e;
+        this.handlers[name]?.(name, d);
       }
       destroy() {
         this.destroyed = true;
@@ -434,6 +436,153 @@ describe('streaming engines, quality and casting', () => {
     } finally {
       if (!hadMS) delete (globalThis as Record<string, unknown>)['MediaSource'];
     }
+  });
+
+  it('uses hls.js over Chrome\'s native HLS, but leaves HLS to Safari', () => {
+    // Chrome 156 answers "maybe" for HLS and plays it natively, without levels to pick
+    const canPlay = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((t: string) => (/mpegurl/i.test(t) ? 'maybe' : ''));
+    const w = window as unknown as Record<string, unknown>;
+    try {
+      const { Hls, instances } = fakeHls();
+      make({ source: 'x.m3u8', engines: [kit.hlsEngine(Hls)] });
+      expect(instances).toHaveLength(1);
+      // Safari (AirPlay around): its own HLS keeps AirPlay and the lock screen
+      w['WebKitPlaybackTargetAvailabilityEvent'] = function WebKitPlaybackTargetAvailabilityEvent() {};
+      const safari = make({ source: 'y.m3u8', engines: [kit.hlsEngine(Hls)] });
+      expect(instances).toHaveLength(1);
+      expect(safari.video.getAttribute('src')).toBe('y.m3u8');
+    } finally {
+      delete w['WebKitPlaybackTargetAvailabilityEvent'];
+      canPlay.mockRestore();
+    }
+  });
+
+  it('names hls.js levels by their height, not by the playlist\'s NAME', () => {
+    const { Hls, instances } = fakeHls();
+    const p = make({ source: 'x.m3u8', engines: [kit.hlsEngine(Hls)] });
+    instances[0]!['emit']('m');
+    p.setQuality(0);
+    expect(p.box.querySelector('.kdl-ui-player__btn--quality')?.textContent).toBe('360p');
+  });
+
+  it('forgets the remembered height when the viewer goes back to Auto', () => {
+    const { Hls, instances } = fakeHls();
+    const store = memoryStore();
+    const first = make({ source: 'x.m3u8', store, engines: [kit.hlsEngine(Hls)] });
+    instances[0]!['emit']('m');
+    first.setQuality(1);
+    first.setQuality(-1);
+    make({ source: 'y.m3u8', store, engines: [kit.hlsEngine(Hls)] });
+    instances[1]!['emit']('m');
+    expect(instances[1]!['currentLevel']).toBe(-1);
+  });
+
+  // A dash.js 5 stand-in, shaped like 5.3 on a real ladder (dash.akamaized.net bbb_30fps): the
+  // representations carry absoluteIndex, the switch event carries the representation, and two
+  // representations can share a height
+  const fakeDash5 = (reps: Array<{ absoluteIndex: number; id: string; height: number; bandwidth: number }>, withById = false) => {
+    const calls: unknown[] = [];
+    const handlers: Record<string, (e: Record<string, unknown>) => void> = {};
+    const player: Record<string, unknown> = {
+      initialize: () => calls.push(['init']),
+      on: (e: string, fn: (e: Record<string, unknown>) => void) => void (handlers[e] = fn),
+      updateSettings: (st: Record<string, unknown>) => calls.push(['settings', JSON.stringify(st)]),
+      reset: () => calls.push(['reset']),
+      getRepresentationsByType: () => reps,
+      setRepresentationForTypeByIndex: (_t: string, i: number) => calls.push(['byIndex', i]),
+    };
+    if (withById) player['setRepresentationForTypeById'] = (_t: string, id: string) => calls.push(['byId', id]);
+    const events = { STREAM_INITIALIZED: 'streamInitialized', QUALITY_CHANGE_RENDERED: 'qualityChangeRendered', ERROR: 'error' };
+    const MediaPlayer = Object.assign(() => ({ create: () => player }), { events });
+    return { calls, handlers, dashjs: { MediaPlayer } as unknown as kit.DashLike };
+  };
+  const withMediaSource = (run: () => void) => {
+    const hadMS = 'MediaSource' in globalThis;
+    if (!hadMS) (globalThis as Record<string, unknown>)['MediaSource'] = function MediaSource() {};
+    try {
+      run();
+    } finally {
+      if (!hadMS) delete (globalThis as Record<string, unknown>)['MediaSource'];
+    }
+  };
+
+  it('follows dash.js 5 switching by itself in auto (the event carries the representation)', () => {
+    withMediaSource(() => {
+      const reps = [{ absoluteIndex: 0, id: 'a', height: 360, bandwidth: 1e6 }, { absoluteIndex: 1, id: 'b', height: 1080, bandwidth: 4e6 }];
+      const { handlers, dashjs } = fakeDash5(reps);
+      const p = make({ source: 'v.mpd', engines: [kit.dashEngine(dashjs)] });
+      handlers['streamInitialized']?.({});
+      handlers['qualityChangeRendered']?.({ mediaType: 'video', newRepresentation: reps[1], oldRepresentation: reps[0] });
+      expect(p.qualities().playing).toBe(1);
+      expect(p.box.querySelector('.kdl-ui-player__btn--quality')?.textContent).toBe('Auto · 1080p');
+    });
+  });
+
+  it('picks a dash.js 5 representation by its id when the list skips some', () => {
+    withMediaSource(() => {
+      // Settings filtered absoluteIndex 0 out: absoluteIndex 2 is the second entry of the list
+      const reps = [{ absoluteIndex: 1, id: 'b', height: 480, bandwidth: 1e6 }, { absoluteIndex: 2, id: 'c', height: 720, bandwidth: 2e6 }];
+      const byIndex = fakeDash5(reps);
+      const p = make({ source: 'v.mpd', engines: [kit.dashEngine(byIndex.dashjs)] });
+      byIndex.handlers['streamInitialized']?.({});
+      p.setQuality(2);
+      expect(byIndex.calls).toContainEqual(['byIndex', 1]);
+      const byId = fakeDash5(reps, true);
+      const q = make({ source: 'w.mpd', engines: [kit.dashEngine(byId.dashjs)] });
+      byId.handlers['streamInitialized']?.({});
+      q.setQuality(2);
+      expect(byId.calls).toContainEqual(['byId', 'c']);
+    });
+  });
+
+  it('tells two levels of one height apart by their bitrate, the higher first', () => {
+    withMediaSource(() => {
+      const reps = [
+        { absoluteIndex: 0, id: 'a', height: 360, bandwidth: 1_013_000 },
+        { absoluteIndex: 1, id: 'b', height: 360, bandwidth: 1_255_000 },
+        { absoluteIndex: 2, id: 'c', height: 720, bandwidth: 4_953_000 },
+      ];
+      const { handlers, dashjs } = fakeDash5(reps);
+      const p = make({ source: 'v.mpd', engines: [kit.dashEngine(dashjs)] });
+      handlers['streamInitialized']?.({});
+      p.box.querySelector<HTMLButtonElement>('.kdl-ui-player__btn--quality')!.click();
+      const menu = kit.getKitRoot().querySelector('.kdl-ui-player__popover [role=menu]');
+      const items = [...(menu?.querySelectorAll('[role=menuitemradio]') ?? [])].map((n) => n.textContent);
+      expect(items).toEqual(['Auto', '720p', '360p · 1255 kbps', '360p · 1013 kbps']);
+    });
+  });
+
+  it('takes dash.js 4 as typed: one overload per event, payloads without an index signature', () => {
+    // The shape of dashjs@4.7 index.d.ts (no cast: `npm run typecheck` checks this call)
+    interface QualityChangeRenderedEvent { type: 'qualityChangeRendered'; mediaType: 'video' | 'audio'; newQuality: number }
+    interface StreamInitializedEvent { type: 'streamInitialized'; error: Error | null }
+    interface MediaPlayerClass {
+      initialize(view?: HTMLElement, source?: string, autoPlay?: boolean): void;
+      on(type: 'qualityChangeRendered', listener: (e: QualityChangeRenderedEvent) => void, scope?: object): void;
+      on(type: 'streamInitialized', listener: (e: StreamInitializedEvent) => void, scope?: object): void;
+      updateSettings(settings: object): void;
+      reset(): void;
+      getBitrateInfoListFor(type: 'video' | 'audio'): Array<{ qualityIndex: number; height: number; bitrate: number }>;
+      setQualityFor(type: 'video' | 'audio', value: number, forceReplace?: boolean): void;
+    }
+    const handlers: Record<string, (e: never) => void> = {};
+    const player: MediaPlayerClass = {
+      initialize: () => {},
+      on: (type: string, listener: (e: never) => void) => void (handlers[type] = listener),
+      updateSettings: () => {},
+      reset: () => {},
+      getBitrateInfoListFor: () => [{ qualityIndex: 0, height: 480, bitrate: 1e6 }, { qualityIndex: 1, height: 1080, bitrate: 4e6 }],
+      setQualityFor: () => {},
+    };
+    const MediaPlayer = Object.assign(() => ({ create: (): MediaPlayerClass => player }), {
+      events: { STREAM_INITIALIZED: 'streamInitialized', QUALITY_CHANGE_RENDERED: 'qualityChangeRendered', ERROR: 'error' } as const,
+    });
+    withMediaSource(() => {
+      const p = make({ source: 'v.mpd', engines: [kit.dashEngine({ MediaPlayer })] });
+      (handlers['streamInitialized'] as (e: object) => void)({ type: 'streamInitialized', error: null });
+      (handlers['qualityChangeRendered'] as (e: object) => void)({ type: 'qualityChangeRendered', mediaType: 'video', newQuality: 1 });
+      expect(p.qualities().playing).toBe(1);
+    });
   });
 
   it('switches between files of one video, keeping the time and the play state', () => {

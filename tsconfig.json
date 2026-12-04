@@ -18,5 +18,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "demo/main.ts"]
+  "include": ["src/**/*.ts", "demo/main.ts", "demo/streams.ts"]
 }
