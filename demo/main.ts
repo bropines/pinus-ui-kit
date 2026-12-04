@@ -29,6 +29,8 @@ import {
   kbd,
   kitIcon,
   kitScope,
+  lightbox,
+  setActionState,
   localeChanged,
   optionSetting,
   optionTiles,
@@ -127,6 +129,11 @@ body { margin: 0; }
 .demo-panel-tl { top: 56px; left: 0; } .demo-panel-tr { top: 56px; right: 0; } .demo-panel-bl { bottom: 56px; left: 0; } .demo-panel-br { bottom: 56px; right: 0; }
 .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .demo-muted { color: var(--uik-muted-foreground); font-size: 13px; }
+.demo-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.demo-thumbs button { all: unset; cursor: zoom-in; border-radius: var(--uik-radius); overflow: hidden; aspect-ratio: 1; background: var(--uik-muted); }
+.demo-thumbs button:focus-visible { outline: 2px solid var(--uik-ring); outline-offset: 2px; }
+.demo-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.demo-lb-panel { position: absolute; left: 16px; bottom: 16px; width: 240px; padding: 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--uik-border); border-radius: var(--uik-radius); background: var(--uik-background); box-shadow: var(--uik-shadow); }
 .demo-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
 .demo-list > div { padding: 6px 8px; border-radius: 6px; background: var(--uik-muted); font-size: 13px; }
 .demo-skel { display: flex; gap: 10px; align-items: center; min-height: 44px; }
@@ -329,6 +336,102 @@ function languageName(code: string, inLang: string): string {
 
 // ---- the page --------------------------------------------------------------------------------------
 
+// ---- the image viewer: generated pictures (the page's CSP allows data: images only) ----------------
+function picture(width: number, height: number, hue: number, label: string): string {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const g = c.getContext('2d');
+  if (!g) return '';
+  const grad = g.createLinearGradient(0, 0, width, height);
+  grad.addColorStop(0, `hsl(${hue} 70% 45%)`);
+  grad.addColorStop(1, `hsl(${(hue + 60) % 360} 70% 25%)`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, width, height);
+  // A fine grid, so zooming in shows real detail
+  g.strokeStyle = 'rgba(255,255,255,0.18)';
+  g.lineWidth = 1;
+  for (let x = 0; x < width; x += 40) g.strokeRect(x + 0.5, -1, 0, height + 2);
+  for (let y = 0; y < height; y += 40) g.strokeRect(-1, y + 0.5, width + 2, 0);
+  g.fillStyle = '#fff';
+  g.font = `700 ${Math.round(Math.min(width, height) / 8)}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(label, width / 2, height / 2);
+  g.font = `400 ${Math.round(Math.min(width, height) / 30)}px system-ui, sans-serif`;
+  g.fillText(`${width} × ${height}`, width / 2, height / 2 + Math.min(width, height) / 8);
+  return c.toDataURL('image/png');
+}
+
+function viewerBlock(): HTMLElement {
+  const pics = [
+    { src: picture(2400, 1600, 210, 'Wide'), data: 'Wide' },
+    { src: picture(900, 2400, 280, 'Tall'), data: 'Tall' },
+    { src: picture(320, 200, 20, 'Small'), data: 'Small' },
+    // A broken original with a working fallback, as when an API-derived link fails
+    { src: 'missing.png', fallback: picture(1600, 1600, 140, 'Fallback'), data: 'Fallback' },
+  ];
+  // The project's own render that replaces the picture in place (Kemono draws a translation here)
+  const inverted = (img: HTMLImageElement, strength: number) => {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const g = c.getContext('2d');
+    if (g) {
+      g.filter = `invert(${strength}%)`;
+      g.drawImage(img, 0, 0);
+    }
+    return c;
+  };
+  let alt = false;
+  let strength = 100;
+  const lb = lightbox<string>({
+    items: pics,
+    counter: true,
+    actions: (box) => {
+      const toggle = tooltip(button({ icon: 'image', variant: 'secondary', size: 'icon', ariaLabel: 'Alternate render', onClick: () => {
+        alt = !alt;
+        setActionState(toggle, alt);
+        const img = box.image();
+        box.setDisplay(alt && img && box.loaded() ? inverted(img, strength) : null);
+      } }), { text: 'Alternate render (setDisplay)', side: 'bottom' });
+      setActionState(toggle, alt);
+      return [toggle];
+    },
+    layer: (box) => {
+      const range = slider({ value: strength, showValue: (v) => `${v}%`, onInput: (v) => {
+        strength = v;
+        const img = box.image();
+        if (alt && img && box.loaded()) box.setDisplay(inverted(img, strength));
+      } });
+      return el('div', { className: 'demo-lb-panel' }, [
+        el('b', { textContent: 'Your layer' }),
+        el('span', { className: 'demo-muted', textContent: 'Arrow keys move this slider, not the pictures.' }),
+        range,
+      ]);
+    },
+    onLoad: (img, _item, box) => {
+      if (alt) box.setDisplay(inverted(img, strength));
+    },
+  });
+  const thumbs = el('div', { className: 'demo-thumbs' }, pics.map((p, i) =>
+    el('button', { type: 'button', ariaLabel: `Open ${p.data}`, onClick: () => lb.open(i) }, [el('img', { src: p.fallback ?? p.src, alt: '' })])
+  ));
+  return block('Image viewer', [
+    thumbs,
+    el('p', { className: 'demo-muted', textContent: 'Wheel, drag, pinch, double tap; swipe or ← → between pictures; Esc closes. The last one falls back to a second address.' }),
+  ], `const box = lightbox({
+  items: [{ src: original, fallback: siteLink, data: link }],
+  counter: true,
+  actions: (box) => [myButton],          // before the close button
+  layer: (box) => myPanel,               // above the picture, keys stay in it
+  onChange: (i, item) => resetFor(item),
+  onLoad: (img, item, box) => box.setDisplay(translated ?? null),
+});
+box.open(index)
+// the engine alone: zoomCanvas({ onSwipe, afterDraw }).setSource(img)`);
+}
+
 function components(): HTMLElement[] {
   const loadingBtn = button({ label: 'Save', icon: 'check' });
   loadingBtn.addEventListener('click', () => {
@@ -421,6 +524,7 @@ const t = toast({ title: 'Working…', variant: 'loading' }); t.update({ title: 
 kbd(['Ctrl', 'K'])
 tabs({ items: [{ value: 'a', label: 'Account', content: () => nodes }] })
 scrollArea({ maxHeight: '96px', children })`),
+    viewerBlock(),
     block('Loading and empty', [
       slot,
       reload,

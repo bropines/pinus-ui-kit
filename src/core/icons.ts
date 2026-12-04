@@ -18,6 +18,8 @@ export const KIT_ICONS: Readonly<Record<string, readonly Shape[]>> = {
   check: [p('M20 6 9 17l-5-5')],
   'chevron-down': [p('m6 9 6 6 6-6')],
   'chevron-up': [p('m18 15-6-6-6 6')],
+  'chevron-left': [p('m15 18-6-6 6-6')],
+  'chevron-right': [p('m9 18 6-6-6-6')],
   'chevrons-up-down': [p('m7 15 5 5 5-5'), p('m7 9 5-5 5 5')],
   search: [['circle', { cx: 11, cy: 11, r: 8 }], p('m21 21-4.3-4.3')],
   'loader-circle': [p('M21 12a9 9 0 1 1-6.219-8.56')],

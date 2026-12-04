@@ -56,3 +56,7 @@ export * from './settings/swatches';
 export * from './settings/preview';
 export * from './settings/colorPicker';
 export * from './settings/schematic';
+
+export * from './viewer/viewMath';
+export * from './viewer/zoomCanvas';
+export * from './viewer/lightbox';

@@ -16,6 +16,11 @@ export interface KitStrings {
   colorHue: Label;
   colorPick: Label;
   preview: Label;
+  /** The image viewer's accessible name. */
+  viewer: Label;
+  previous: Label;
+  next: Label;
+  imageFailed: Label;
 }
 
 /**
@@ -55,6 +60,10 @@ const DEFAULT_STRINGS: KitStrings = {
   colorHue: 'Hue',
   colorPick: 'Pick from the screen',
   preview: 'Preview',
+  viewer: 'Image viewer',
+  previous: 'Previous image',
+  next: 'Next image',
+  imageFailed: 'The image did not load',
 };
 
 /** The current prefix. A live binding: modules read it when they draw, not when they load. */

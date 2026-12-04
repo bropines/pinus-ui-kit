@@ -1,6 +1,6 @@
 {
   "name": "userscript-ui-kit",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A shadcn-style DOM UI kit for userscripts and browser extensions: CSSOM only, px only, project-set class prefix, no runtime dependencies.",
   "license": "MIT",
   "author": "bropines",

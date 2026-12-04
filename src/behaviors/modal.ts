@@ -26,7 +26,8 @@ export interface ModalHandle {
 let scrollLocks = 0;
 let savedOverflow = '';
 
-function lockScroll(lock: boolean): void {
+/** Page scroll lock, counted: the page scrolls again when the last holder lets go. */
+export function lockPageScroll(lock: boolean): void {
   const html = document.documentElement;
   if (lock && scrollLocks++ === 0) {
     savedOverflow = html.style.overflow;
@@ -56,7 +57,7 @@ export function createModal(panel: HTMLElement, options: ModalOptions = {}): Mod
     cleanup = [];
     overlay.remove();
     panel.remove();
-    lockScroll(false);
+    lockPageScroll(false);
     options.onClose?.();
   };
 
@@ -65,7 +66,7 @@ export function createModal(panel: HTMLElement, options: ModalOptions = {}): Mod
     opened = true;
     portal(overlay);
     portal(panel);
-    lockScroll(true);
+    lockPageScroll(true);
     cleanup.push(
       trapFocus(panel, options.initialFocus ? { initialFocus: options.initialFocus } : {}),
       dismissable(panel, {

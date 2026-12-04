@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/userscript-ui-kit#v0.1.1
+npm i -D github:bropines/userscript-ui-kit#v0.2.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/userscript-ui-kit.git#…`.
@@ -57,6 +57,7 @@ toast({ title: 'Saved', variant: 'success' });
 ```
 
 Call `configureKit` once at startup, before anything is drawn. Later calls merge, for example new `strings`.
+The kit's own strings, with English defaults, are `close`, `dismiss`, `notifications`, `search`, `noResults`, `colorShade`, `colorHue`, `colorPick`, `preview`, `viewer`, `previous`, `next` and `imageFailed`.
 
 | option | meaning |
 | --- | --- |
@@ -151,6 +152,43 @@ form.append(
 - `schematic(shapes, { width, height, label, toneClass })` draws pictures as data, the Lens pattern. Shapes are `rect`, `line`, `ellipse`, `polygon` and `text`, with tones `dim | ink | solid | soft | accent` mapped to classes. Pass `toneClass` to use your own colours.
 - `previewSlot({ render, caption, stage, debounce })` returns `{ element, frame, refresh, flush }`. Return nodes from `render` and they replace the frame's content. Return nothing and the frame is yours to fill, for async renderers such as Lens's canvas.
 - `colorPicker({ value, ariaLabel, swatches, onInput, onChange })` is a picker in the kit's theme: an SV square, a hue strip, a hex field, the EyeDropper where the browser has one, and swatches. It is live while picking, and `onChange` fires once on close.
+
+## Image viewer
+
+`lightbox` is a full-screen viewer for a list of pictures. Your project fills its two slots:
+
+```ts
+const box = lightbox({
+  items: links.map((a) => ({ src: a.dataset.originalPath ?? a.href, fallback: a.href, data: a })),
+  counter: true,                                     // "3 / 12"
+  actions: (box) => [downloadBtn, copyBtn],          // toolbar, before the close button
+  layer: (box) => settingsPanel,                     // your own UI above the picture
+  onChange: (i, item) => resetFor(item),             // a new picture is about to load
+  onLoad: (img, item, box) => box.setDisplay(translated ?? null),
+});
+box.open(index);
+```
+
+- **Showing a picture:** the picture is drawn on a canvas in device pixels. Zoom, position and gestures are in CSS pixels.
+- **Gestures:** wheel zoom around the pointer, drag to pan, pinch, and double tap or double click to zoom 2.5× or back to fit. A touch swipe sideways at fit size pages to the next picture.
+- **Paging:** ← and → page, Escape closes. Escape closes popovers from the toolbar before it closes the viewer. The site never sees these keys while the viewer is open.
+- **Your layer:** keys pressed inside your layer (sliders, fields) are left to those controls. Claim other keys with `ownsKey(event)`.
+- **Mounting:** the viewer mounts in the kit root, so it follows fullscreen and site CSS never reaches it. It locks page scroll, traps focus and is `aria-modal`.
+- **Fallback address:** `src` that fails falls back to `fallback`. If both fail, you get `onError`, or a toast if you didn't pass one.
+- **`setDisplay(source)`:** draws another picture (a translated copy at 2×, a filtered version) stretched over the original's size. Zoom and position survive the switch. `setDisplay(null)` shows the original again.
+- **Toggle buttons:** `setActionState(button, on)` colours a toolbar toggle and sets `aria-pressed`.
+- **The handle:** `open`, `close`, `go`, `prev`, `next`, `index`, `item`, `setItems`, `image`, `loaded`, `view()` (the zoom canvas), `element()`, `toolbar()` and `layer()`.
+
+The engine works on its own, in any box with a size:
+
+```ts
+const view = zoomCanvas({ onSwipe: (dir) => page(dir), afterDraw: (ctx) => drawBoxes(ctx) });
+container.append(view.element);
+view.setSource(img);                   // fits it
+view.zoomTo(2); view.fit(); view.toContent(x, y);
+```
+
+The arithmetic is exported as pure functions: `fitZoom`, `fitted`, `zoomAround`, `wheelZoom`, `pinchView`, `toContent` and `toView`.
 
 ## Themes, palettes, presets
 

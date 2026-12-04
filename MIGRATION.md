@@ -3,7 +3,7 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/userscript-ui-kit#v0.1.1
+npm i -D github:bropines/userscript-ui-kit#v0.2.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
@@ -35,7 +35,15 @@ With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so 
    - The host has `all: initial !important` and the font set inline.
    - The host follows the fullscreen element.
    - Each component's CSS is added the first time it is drawn. Call `kitStyles()` if you need the whole sheet as a string.
-6. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
+6. **Image viewer (0.2.0):** `features/kui/lightbox.ts` keeps the Lens part and hands the rest to `lightbox`:
+   - The canvas, zoom, gestures, paging, keys, scroll lock and fade go to the kit.
+   - `actions` returns your download, copy, Lens search, translate and panel buttons. `layer` returns `createLensPanel(…)`, and its sliders keep their arrow keys.
+   - Paging resets the translation in `onChange`. `onLoad` starts `requestRender('final')`, with `image().src` as the address that actually loaded.
+   - Draw the translation with `box.setDisplay(translationCanvas)`, and turn it off with `setDisplay(null)`.
+   - Toggles use `setActionState(btn, on)`. The Ask popover closes on Escape before the viewer does, through the shared layer stack.
+   - Items are `{ src: link.dataset.originalPath || link.href, fallback: link.href, data: link }`.
+   - Classes become `kdl-ui-lightbox*` and `kdl-ui-zoom*`. The ids `#kui-lightbox` and `#kui-image-canvas` are gone. The viewer locks scroll on `<html>`, not on `body`.
+7. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
 
 ## lens-translate-userscript (prefix `lt`)
 
