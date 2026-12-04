@@ -266,3 +266,12 @@ describe('sideNav chevron', () => {
     nav.element.remove();
   });
 });
+
+describe('sideNav header', () => {
+  it('shows the rail header in the rail and the full one otherwise', () => {
+    const nav = kit.sideNav({ header: 'Long project name', railHeader: 'P', items: [{ value: 'a', label: 'A' }] });
+    expect(nav.element.querySelector('.kdl-ui-nav__header-full')?.textContent).toBe('Long project name');
+    expect(nav.element.querySelector('.kdl-ui-nav__header-rail')?.textContent).toBe('P');
+    expect(usedCss()).toContain('.kdl-ui-nav--collapsed .kdl-ui-nav__header-full');
+  });
+});

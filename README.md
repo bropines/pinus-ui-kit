@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.7.0
+npm i -D github:bropines/pinus-ui-kit#v0.7.1
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -193,7 +193,7 @@ Keys: the up and down arrows walk the shown items, Right opens a branch and ente
 
 `sideTabs` puts a side nav next to a panel per item. An item's `content` is drawn the first time it opens, then kept.
 The root is a size container, so the layout follows its box (a dialog or a page) and not the screen. Under 600 px of width the nav folds behind a menu button that names the current section.
-`collapsible` adds a button that folds the nav into a rail, and `titles` shows the section's name above its panel. The demo page itself is built with `sideTabs`.
+`collapsible` adds a button that folds the nav into a rail (pass `railHeader`, a logo mark, to stand in for a wide `header` there; without it the header hides in the rail), and `titles` shows the section's name above its panel. The demo page itself is built with `sideTabs`.
 
 ```ts
 const settings = sideTabs({

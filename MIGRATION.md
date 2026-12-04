@@ -3,7 +3,7 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.7.0
+npm i -D github:bropines/pinus-ui-kit#v0.7.1
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
@@ -18,7 +18,7 @@ If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https
 
 ## The rename (0.3.0)
 
-The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.7.0` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
+The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.7.1` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
 
 ## kemono-download-button (prefix `kdl`)
 

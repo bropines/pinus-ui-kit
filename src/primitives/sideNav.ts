@@ -58,6 +58,8 @@ export interface SideNavOptions {
   collapsed?: boolean;
   /** Above the list, e.g. a title or a search field. */
   header?: Child;
+  /** What the header becomes in the icon rail (a logo mark); without it the header hides there. */
+  railHeader?: Child;
   /** Pinned under the list. */
   footer?: Child;
   className?: string;
@@ -107,7 +109,14 @@ export function sideNav(options: SideNavOptions): SideNavHandle {
     className: cx(`${P}-ui-nav`, options.variant && options.variant !== 'pill' && `${P}-ui-nav--${options.variant}`, options.className),
   });
   if (options.ariaLabel) root.setAttribute('aria-label', options.ariaLabel);
-  if (options.header) root.append(el('div', { className: `${P}-ui-nav__header` }, [options.header]));
+  if (options.header || options.railHeader) {
+    root.append(
+      el('div', { className: `${P}-ui-nav__header` }, [
+        options.header ? el('div', { className: `${P}-ui-nav__header-full` }, [options.header]) : null,
+        options.railHeader ? el('div', { className: `${P}-ui-nav__header-rail` }, [options.railHeader]) : null,
+      ])
+    );
+  }
   root.append(list);
   if (options.footer) root.append(el('div', { className: `${P}-ui-nav__footer` }, [options.footer]));
 

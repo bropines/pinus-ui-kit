@@ -93,6 +93,10 @@ ${look('line')} :is(${current}, ${trail}) { background: color-mix(in srgb, var(-
 ${look('line')} ${n}__list[data-pill] :is(${current}, ${trail}) { box-shadow: none; }
 
 /* The icon rail */
+${n}__header-rail { display: none; }
+${look('collapsed')} ${n}__header-full { display: none; }
+${look('collapsed')} ${n}__header-rail { display: flex; justify-content: center; }
+${look('collapsed')} ${n}__header:not(:has(${n}__header-rail)) { display: none; }
 ${look('collapsed')} { align-items: center; }
 ${look('collapsed')} ${n}__list { padding: 2px; }
 ${look('collapsed')} ${n}__item { justify-content: center; width: 38px; height: 38px; min-height: 38px; padding: 0; }

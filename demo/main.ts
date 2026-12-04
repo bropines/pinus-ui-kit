@@ -114,6 +114,7 @@ const DEMO_ICONS: Record<string, readonly IconShape[]> = {
   columns: [box(3, 3, 18, 18), ip('M12 3v18')],
   film: [box(3, 3, 18, 18), ip('M7 3v18'), ip('M3 7.5h4'), ip('M3 12h18'), ip('M3 16.5h4'), ip('M17 3v18'), ip('M17 7.5h4'), ip('M17 16.5h4')],
   play: [ip('M6 3l14 9-14 9V3z')],
+  download: [ip('M12 15V3'), ip('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'), ip('m7 10 5 5 5-5')],
 };
 function demoIcon(name: string, className: string): SVGElement | null {
   const shapes = DEMO_ICONS[name];
@@ -197,6 +198,7 @@ body { margin: 0; }
 .demo-tabs > .uik-ui-sidetabs__body > .uik-ui-sidetabs__panels { padding: 24px 28px 64px; }
 .demo-tabs .uik-ui-sidetabs__panel { max-width: 1120px; }
 .demo-brand { display: flex; flex-direction: column; gap: 2px; padding: 2px 10px 6px; }
+.demo-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--uik-primary); color: var(--uik-primary-foreground); font-size: 15px; font-weight: 800; }
 .demo-brand b { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
 .demo-brand .demo-muted { font-size: 11px; }
 .demo-lead { margin: -6px 0 16px; color: var(--uik-muted-foreground); font-size: 14px; max-width: 680px; }
@@ -1008,6 +1010,7 @@ function start(): void {
     titles: true,
     collapsible: true,
     header,
+    railHeader: el('b', { className: 'demo-mark', textContent: 'P', title: 'pinus-ui-kit' }),
     ...(fromHash ? { value: fromHash } : {}),
     onChange: (value) => history.replaceState(null, '', `#${value}`),
   });

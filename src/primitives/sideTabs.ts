@@ -19,6 +19,8 @@ export interface SideTabsOptions {
   variant?: SideNavLook;
   /** Above the nav, e.g. a title. */
   header?: Child;
+  /** The header in the icon rail (a logo mark); without it the header hides there. */
+  railHeader?: Child;
   /** Under the nav. */
   footer?: Child;
   /** Adds a button that folds the nav into an icon rail. */
@@ -84,6 +86,7 @@ export function sideTabs(options: SideTabsOptions): SideTabsHandle {
     ...(options.ariaLabel ? { ariaLabel: options.ariaLabel } : {}),
     ...(options.variant ? { variant: options.variant } : {}),
     ...(options.header ? { header: options.header } : {}),
+    ...(options.railHeader ? { railHeader: options.railHeader } : {}),
     ...(footer ? { footer } : {}),
     collapsed: !!(options.collapsible && options.collapsed),
     onChange: (value) => show(value, true),
