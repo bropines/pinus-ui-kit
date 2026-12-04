@@ -6,6 +6,9 @@ import { kitIcon } from '../core/icons';
 import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { dialogStyles } from './dialog.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { dialogMotionStyles } from '../motion/dialog.styles';
+import { modalExit } from '../motion/exit';
 
 export interface DialogOptions extends ModalOptions {
   title: string;
@@ -66,11 +69,12 @@ export function buildPanel(
 
 /** Centered modal dialog, mounted in the kit shadow root on open() and removed on close(). */
 export function dialog(options: DialogOptions): DialogHandle {
-  useStyles(dialogStyles);
+  useStyles(dialogStyles, motionTokenStyles, dialogMotionStyles);
   const element = el('div', {
     className: cx(`${P}-ui-dialog`, `${P}-ui-dialog--${options.size ?? 'md'}`, options.className),
   });
-  const modal = createModal(element, options);
+  const exit = modalExit(element);
+  const modal = createModal(element, exit.options(options));
   const { body, footer } = buildPanel(element, options, modal.close);
-  return { ...modal, element, body, footer };
+  return { ...modal, open: exit.open(modal.open), element, body, footer };
 }

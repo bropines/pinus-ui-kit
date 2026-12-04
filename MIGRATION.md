@@ -3,10 +3,14 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.2.0
+npm i -D github:bropines/pinus-ui-kit#v0.3.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
+
+## The rename (0.3.0)
+
+The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.3.0` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
 
 ## kemono-download-button (prefix `kdl`)
 
@@ -43,7 +47,17 @@ With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so 
    - Toggles use `setActionState(btn, on)`. The Ask popover closes on Escape before the viewer does, through the shared layer stack.
    - Items are `{ src: link.dataset.originalPath || link.href, fallback: link.href, data: link }`.
    - Classes become `kdl-ui-lightbox*` and `kdl-ui-zoom*`. The ids `#kui-lightbox` and `#kui-image-canvas` are gone. The viewer locks scroll on `<html>`, not on `body`.
-7. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
+7. **Video player (0.3.0):** `features/kui/videoGallery.ts` keeps finding the site's videos and hiding the originals, and hands the rest to `videoPlayer`. Plyr and its `@require` go away:
+   - The list, playlist toggle and Plyr setup become `videoPlayer({ playlist: videosData.map((v) => ({ src: v.src, title: v.title, type: 'video/mp4' })), store, storePrefix: 'kui.', labels })`. Add `container.append(player.element)`.
+   - `playerGestures.ts` is built in, with the same zones, timings and seek streak. It adds volume and brightness swipes in fullscreen.
+   - The loop button (`addLoopControl`) is built in. Loop is remembered as `player.loop`; the old `kui.video.loop` value can be copied over once.
+   - The aspect ratio on `loadedmetadata` is built in.
+   - The `flushHiddenOriginalListeners` / htmx hooks and the Fluid Player guard stay in Kemono: they deal with the site's own players, not ours. Call `player.destroy()` where `destroyVideoGallery` destroyed Plyr.
+   - Labels: `plyrI18n()` becomes `labels` (`play`, `pause`, `mute`, `unmute`, `volume`, `seek`, `speed`, `normal`, `loop`, `captions`, `pip`, `fullscreen`, `exitFullscreen`, `playlist`, `player`).
+   - The player settings section becomes `...playerSettings({ store, storePrefix: 'kui.', labels })`.
+   - CSS: remove `kuiPlyr.styles.ts` and the `--plyr-*` mapping. Classes are `kdl-ui-player*` and `kdl-ui-gesture-*`.
+   - To keep Plyr instead, call `playerGestures(host, adapter)` on it (README, "Video player") and keep the rest as it is.
+8. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
 
 ## lens-translate-userscript (prefix `lt`)
 

@@ -1,3 +1,4 @@
+import { isElement } from '../core/dom';
 import { P } from '../core/config';
 export type DismissReason = 'escape' | 'outside';
 
@@ -30,7 +31,8 @@ function top(): Layer | undefined {
 
 function onKeyDown(event: KeyboardEvent): void {
   const layer = top();
-  if (!layer || event.key !== 'Escape' || layer.escape === false) return;
+  // Another kit copy on the page (another prefix) already closed its own top layer with this Escape
+  if (!layer || event.key !== 'Escape' || layer.escape === false || event.defaultPrevented) return;
   event.stopPropagation();
   event.preventDefault();
   layer.onDismiss('escape');
@@ -43,7 +45,7 @@ function onOutside(event: Event): void {
   // composedPath sees through shadow roots, unlike event.target
   const path = event.composedPath();
   const inside = [layer.element, ...(layer.ignore ?? [])].some((node) => node && path.includes(node));
-  const exempt = path.some((node) => node instanceof Element && node.hasAttribute(`data-${P}-dismiss-ignore`));
+  const exempt = path.some((node) => isElement(node) && node.hasAttribute(`data-${P}-dismiss-ignore`));
   if (!inside && !exempt) layer.onDismiss('outside');
 }
 

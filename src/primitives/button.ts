@@ -5,6 +5,10 @@ import { kitIcon } from '../core/icons';
 import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { buttonStyles } from './button.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { buttonMotionStyles } from '../motion/button.styles';
+import { motionLevel } from '../motion/motion';
+import { EXIT_MS } from '../motion/exit';
 
 export type ButtonVariant = 'default' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'link';
 export type ButtonSize = 'sm' | 'default' | 'lg' | 'icon';
@@ -40,7 +44,7 @@ export interface LinkButtonOptions extends Omit<ButtonOptions, 'type' | 'loading
 export function button(options: LinkButtonOptions): HTMLAnchorElement;
 export function button(options?: ButtonOptions): HTMLButtonElement;
 export function button(options: ButtonOptions | LinkButtonOptions = {}): HTMLButtonElement | HTMLAnchorElement {
-  useStyles(buttonStyles);
+  useStyles(buttonStyles, motionTokenStyles, buttonMotionStyles);
   const { variant = 'default', size = 'default' } = options;
   const className = cx(`${P}-ui-btn`, `${P}-ui-btn--${variant}`, `${P}-ui-btn--size-${size}`, options.className);
   let btn: HTMLButtonElement | HTMLAnchorElement;
@@ -80,4 +84,38 @@ export function setButtonLoading(btn: HTMLButtonElement, loading: boolean): void
   }
   btn.toggleAttribute('data-loading', loading);
   btn.setAttribute('aria-busy', String(loading));
+}
+
+export interface ButtonSuccessOptions {
+  /** How long the check stays, in ms (default 1200). */
+  duration?: number;
+}
+
+const successTimers = new WeakMap<HTMLElement, number>();
+
+/**
+ * Ends a loading state with a success morph: the content gives way to a check that draws itself,
+ * then the button turns back. Safe to call again while it shows.
+ */
+export function setButtonSuccess(btn: HTMLButtonElement | HTMLAnchorElement, options: ButtonSuccessOptions = {}): void {
+  useStyles(buttonStyles, motionTokenStyles, buttonMotionStyles);
+  if (btn.tagName === 'BUTTON') setButtonLoading(btn as HTMLButtonElement, false);
+  clearTimeout(successTimers.get(btn));
+  btn.querySelector(`:scope > .${P}-ui-btn__check`)?.remove();
+  const check = kitIcon('check', `${P}-ui-btn__check`);
+  btn.append(check);
+  btn.dataset['success'] = 'in';
+  const finish = () => {
+    check.remove();
+    delete btn.dataset['success'];
+    successTimers.delete(btn);
+  };
+  successTimers.set(
+    btn,
+    window.setTimeout(() => {
+      if (motionLevel(btn) === 'off') return finish();
+      btn.dataset['success'] = 'out';
+      successTimers.set(btn, window.setTimeout(finish, EXIT_MS));
+    }, options.duration ?? 1200)
+  );
 }

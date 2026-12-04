@@ -1,8 +1,10 @@
-import { el } from '../core/dom';
+import { el, isTag } from '../core/dom';
 import { cx } from '../core/utils';
 import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { sliderStyles } from './slider.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { sliderMotionStyles } from '../motion/slider.styles';
 
 export interface SliderOptions {
   id?: string;
@@ -23,11 +25,12 @@ export interface SliderOptions {
 const syncers = new WeakMap<HTMLInputElement, () => void>();
 
 const rangeOf = (node: HTMLElement): HTMLInputElement | null =>
-  node instanceof HTMLInputElement ? node : node.querySelector<HTMLInputElement>(`.${P}-ui-slider__input`);
+  // localName, not instanceof: the node may come from another realm (a userscript sandbox)
+  isTag(node, 'input') ? node : node.querySelector<HTMLInputElement>(`.${P}-ui-slider__input`);
 
 /** Native range input with a filled track. Returns a wrapper; the input is `.<prefix>-ui-slider__input`. */
 export function slider(options: SliderOptions = {}): HTMLDivElement {
-  useStyles(sliderStyles);
+  useStyles(sliderStyles, motionTokenStyles, sliderMotionStyles);
   const { min = 0, max = 100, step = 1 } = options;
   const range = el('input', { type: 'range', className: `${P}-ui-slider__input`, disabled: !!options.disabled });
   range.min = String(min);

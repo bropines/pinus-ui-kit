@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as kit from '../src/index';
+import { numberStepper } from '../src/primitives/numberStepper';
+import { setKitMotion } from '../src/motion/motion';
 
 // happy-dom has no visualViewport: stand one in, so the keyboard-inset code really runs
 if (!window.visualViewport) {
@@ -10,6 +12,8 @@ if (!window.visualViewport) {
 beforeAll(() => kit.configureKit({ prefix: 'lt', strings: { search: () => 'Поиск' } }));
 
 const root = () => kit.getKitRoot();
+// A closed popover stays a moment for its exit animation (data-state="closed"): look in the open one
+const OPEN_POP = '.lt-ui-popover:not([data-state="closed"])';
 const sheetText = (r: ShadowRoot) =>
   (r as ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] }).adoptedStyleSheets
     .map((s) => Array.from(s.cssRules).map((rule) => rule.cssText).join('\n'))
@@ -43,6 +47,17 @@ describe('styles', () => {
     expect(sheetText(root())).not.toContain('.lt-ui-slider');
     kit.slider();
     expect(sheetText(root())).toContain('.lt-ui-slider');
+  });
+
+  it('motion CSS joins the sheet with its component, never the classic export', () => {
+    expect(sheetText(root())).not.toContain('.lt-ui-stepper');
+    numberStepper({ value: 1 });
+    expect(sheetText(root())).toContain('.lt-ui-stepper');
+    expect(sheetText(root())).toContain('--lt-ease-spring');
+    expect(kit.kitStyles()).not.toContain('--lt-ease-spring');
+    setKitMotion('off');
+    expect((root().host as HTMLElement).dataset['motion']).toBe('off');
+    setKitMotion(null);
   });
 
   it('uses adoptedStyleSheets when the root supports them', () => {
@@ -205,10 +220,10 @@ describe('combobox', () => {
     document.documentElement.append(c);
     expect(c.textContent).toContain('English');
     c.click();
-    const search = root().querySelector<HTMLInputElement>('.lt-ui-combobox__search')!;
+    const search = root().querySelector<HTMLInputElement>(`${OPEN_POP} .lt-ui-combobox__search`)!;
     search.value = 'deu';
     search.dispatchEvent(new Event('input'));
-    expect(root().querySelectorAll('.lt-ui-combobox__option').length).toBe(1);
+    expect(root().querySelectorAll(`${OPEN_POP} .lt-ui-combobox__option`).length).toBe(1);
     search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(onChange).toHaveBeenCalledWith('de');
     expect(kit.getComboboxValue(c)).toBe('de');

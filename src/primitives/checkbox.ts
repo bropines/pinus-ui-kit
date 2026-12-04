@@ -3,6 +3,8 @@ import { cx } from '../core/utils';
 import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { checkboxStyles } from './checkbox.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { checkboxMotionStyles } from '../motion/checkbox.styles';
 
 export interface CheckboxOptions {
   id?: string;
@@ -17,7 +19,7 @@ export interface CheckboxOptions {
 
 /** Native checkbox (keeps form + keyboard behaviour), drawn shadcn-style. Pair with field() for a label. */
 export function checkbox(options: CheckboxOptions = {}): HTMLInputElement {
-  useStyles(checkboxStyles);
+  useStyles(checkboxStyles, motionTokenStyles, checkboxMotionStyles);
   const node = el('input', {
     type: 'checkbox',
     className: cx(`${P}-ui-checkbox`, options.className),

@@ -1,0 +1,200 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as kit from '../src/index';
+
+beforeAll(() => kit.configureKit({ prefix: 'kdl' }));
+
+const memoryStore = (initial: Record<string, unknown> = {}) => {
+  const data = new Map(Object.entries(initial));
+  return { data, get: (k: string) => data.get(k), set: (k: string, v: unknown) => void data.set(k, v) };
+};
+
+describe('media helpers', () => {
+  it('formats times, padding minutes for hour-long videos', () => {
+    expect(kit.formatTime(0)).toBe('0:00');
+    expect(kit.formatTime(75)).toBe('1:15');
+    expect(kit.formatTime(3725)).toBe('1:02:05');
+    expect(kit.formatTime(65, true)).toBe('0:01:05');
+    expect(kit.formatTime(NaN)).toBe('0:00');
+  });
+
+  it('splits a box into thirds for taps', () => {
+    const rect = { left: 0, right: 300, width: 300 };
+    expect(kit.sideOf(rect, 10)).toBe(-1);
+    expect(kit.sideOf(rect, 150)).toBe(0);
+    expect(kit.sideOf(rect, 290)).toBe(1);
+  });
+
+  it('seeks inside the window, including a live stream with a finite seekable range', () => {
+    const media = { duration: 100, currentTime: 95, seekable: { length: 0 } } as unknown as HTMLMediaElement;
+    kit.seekBy(media, 10);
+    expect(media.currentTime).toBe(100);
+    kit.seekBy(media, -500);
+    expect(media.currentTime).toBe(0);
+    const live = { duration: Infinity, currentTime: 50, seekable: { length: 1, start: () => 40, end: () => 60 } } as unknown as HTMLMediaElement;
+    kit.seekBy(live, 30);
+    expect(live.currentTime).toBe(60);
+  });
+});
+
+describe('player prefs', () => {
+  it('reads stored values over defaults and ignores wrong types', () => {
+    const store = memoryStore({ 'player.volume': 0.4, 'player.rate': 'fast', 'player.loop': true });
+    const prefs = kit.readPlayerPrefs(store, { seekStep: 5 });
+    expect(prefs.volume).toBe(0.4);
+    expect(prefs.rate).toBe(1);
+    expect(prefs.loop).toBe(true);
+    expect(prefs.seekStep).toBe(5);
+  });
+
+  it('settings rows write the keys the player reads', () => {
+    const store = memoryStore();
+    const changed = vi.fn();
+    const rows = kit.playerSettings({ store, onChange: changed });
+    expect(rows.length).toBe(8);
+    const loop = rows[4]?.querySelector<HTMLButtonElement>('[role="switch"]');
+    loop?.click();
+    expect(store.data.get('player.loop')).toBe(true);
+    expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ loop: true }));
+    const rate = rows[0]?.querySelector('select');
+    if (rate) {
+      rate.value = '1.5';
+      rate.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(store.data.get('player.rate')).toBe(1.5);
+    }
+  });
+});
+
+describe('videoPlayer', () => {
+  let player: kit.VideoPlayerHandle | null = null;
+  afterEach(() => {
+    player?.destroy();
+    player?.element.remove();
+    player = null;
+  });
+
+  const key = (target: EventTarget, k: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true }));
+
+  it('builds the box, the controls and the playlist with prefixed classes', () => {
+    player = kit.videoPlayer({ playlist: ['a.mp4', { src: 'b.mp4', title: 'Second' }] });
+    document.body.append(player.element);
+    const { box, element } = player;
+    expect(element.className).toContain('kdl-ui-player-wrap');
+    expect(element.querySelector('.kdl-ui-player-layout')).not.toBeNull();
+    expect(box.className).toContain('kdl-ui-player');
+    expect(box.querySelector('video.kdl-ui-player__video')).toBe(player.video);
+    expect(box.querySelector('[role="slider"][data-player-seek]')).not.toBeNull();
+    const items = element.querySelectorAll('.kdl-ui-player__item');
+    expect(items).toHaveLength(2);
+    expect(items[1]?.textContent).toContain('Second');
+    expect(items[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(player.video.getAttribute('src')).toBe('a.mp4');
+  });
+
+  it('selects playlist entries and reports them', () => {
+    const selected = vi.fn();
+    player = kit.videoPlayer({ playlist: ['a.mp4', 'b.mp4'], onSelect: selected });
+    (player.element.querySelectorAll<HTMLButtonElement>('.kdl-ui-player__item')[1])?.click();
+    expect(player.index()).toBe(1);
+    expect(player.video.getAttribute('src')).toBe('b.mp4');
+    expect(selected).toHaveBeenCalledWith(1, { src: 'b.mp4' }, player);
+  });
+
+  it('remembers rate, loop and volume in the store and starts with them', () => {
+    const store = memoryStore();
+    player = kit.videoPlayer({ source: 'a.mp4', store });
+    player.setRate(1.5);
+    player.setLoop(true);
+    player.setVolume(0.3);
+    expect(store.data.get('player.rate')).toBe(1.5);
+    expect(store.data.get('player.loop')).toBe(true);
+    expect(store.data.get('player.volume')).toBe(0.3);
+    player.destroy();
+    player = kit.videoPlayer({ source: 'a.mp4', store });
+    expect(player.video.playbackRate).toBe(1.5);
+    expect(player.video.loop).toBe(true);
+    expect(player.video.volume).toBeCloseTo(0.3);
+    expect(player.box.querySelector('.kdl-ui-player__btn--loop')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('answers keys when focused: loop, mute, speed', () => {
+    player = kit.videoPlayer({ source: 'a.mp4' });
+    document.body.append(player.element);
+    key(player.box, 'l');
+    expect(player.video.loop).toBe(true);
+    key(player.box, 'm');
+    expect(player.video.muted).toBe(true);
+    key(player.box, '>');
+    expect(player.video.playbackRate).toBe(1.25);
+    // Not when the key comes from elsewhere on the page
+    key(document.body, 'l');
+    expect(player.video.loop).toBe(true);
+  });
+
+  it('puts the project buttons in the bar and shows only the chosen controls', () => {
+    player = kit.videoPlayer({
+      source: 'a.mp4',
+      controls: ['play', 'fullscreen'],
+      actions: () => [kit.button({ label: 'Mine', className: 'mine' })],
+    });
+    const box = player.box;
+    expect(box.querySelector('.mine')).not.toBeNull();
+    expect(box.querySelector('.kdl-ui-player__btn--fullscreen')).not.toBeNull();
+    expect(box.querySelector('.kdl-ui-player__btn--loop')).toBeNull();
+    expect(box.querySelector('.kdl-ui-player__time')).toBeNull();
+  });
+});
+
+describe('playerGestures', () => {
+  const setup = () => {
+    vi.useFakeTimers();
+    const host = document.createElement('div');
+    document.body.append(host);
+    host.getBoundingClientRect = () => ({ left: 0, right: 300, width: 300, top: 0, bottom: 200, height: 200, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const adapter = { media: () => null, togglePlay: vi.fn(), toggleFullscreen: vi.fn(), seekBy: vi.fn(), showControls: vi.fn(), controlsHidden: () => false };
+    const off = kit.playerGestures(host, adapter);
+    let t = 1000;
+    const tap = (x: number) => {
+      t += 10;
+      host.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: 100, pointerId: 1, isPrimary: true, bubbles: true, pointerType: 'touch' }));
+      host.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: 100, pointerId: 1, isPrimary: true, bubbles: true, pointerType: 'touch' }));
+    };
+    return { host, adapter, off, tap };
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it('a single tap in the middle plays after the double-tap window', () => {
+    const { adapter, tap, off, host } = setup();
+    tap(150);
+    expect(adapter.togglePlay).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(250);
+    expect(adapter.togglePlay).toHaveBeenCalledTimes(1);
+    off();
+    host.remove();
+  });
+
+  it('a double tap on a side seeks, and the streak keeps adding', () => {
+    const { adapter, tap, off, host } = setup();
+    tap(290);
+    tap(290);
+    expect(adapter.seekBy).toHaveBeenLastCalledWith(10);
+    tap(290);
+    expect(adapter.seekBy).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('.kdl-ui-gesture-seek__label')?.textContent).toBe('+20 s');
+    tap(10);
+    tap(10);
+    expect(adapter.seekBy).toHaveBeenLastCalledWith(-10);
+    off();
+    host.remove();
+  });
+
+  it('a double tap in the middle toggles fullscreen, not play', () => {
+    const { adapter, tap, off, host } = setup();
+    tap(150);
+    tap(150);
+    vi.advanceTimersByTime(300);
+    expect(adapter.toggleFullscreen).toHaveBeenCalledTimes(1);
+    expect(adapter.togglePlay).not.toHaveBeenCalled();
+    off();
+    host.remove();
+  });
+});

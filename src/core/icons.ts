@@ -27,6 +27,9 @@ export const KIT_ICONS: Readonly<Record<string, readonly Shape[]>> = {
   'triangle-alert': [p('m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'), p('M12 9v4'), p('M12 17h.01')],
   info: [['circle', { cx: 12, cy: 12, r: 10 }], p('M12 16v-4'), p('M12 8h.01')],
   pipette: [p('m2 22 1-1h3l9-9'), p('M3 21v-3l9-9'), p('m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z')],
+  copy: [['rect', { width: 14, height: 14, x: 8, y: 8, rx: 2, ry: 2 }], p('M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2')],
+  plus: [p('M5 12h14'), p('M12 5v14')],
+  minus: [p('M5 12h14')],
   image: [['rect', { width: 18, height: 18, x: 3, y: 3, rx: 2, ry: 2 }], ['circle', { cx: 9, cy: 9, r: 2 }], p('m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21')],
 };
 

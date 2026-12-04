@@ -3,7 +3,7 @@
 
 export { configureKit, getKitConfig, kitString, text, type KitConfig, type KitStrings, type Label, type IconFactory } from './core/config';
 export { css, renderCss, PREFIX_PLACEHOLDER, type CSSRules, type CSSProperties } from './core/css';
-export { el, svgEl, SVG_NS, type Child } from './core/dom';
+export { el, svgEl, SVG_NS, isElement, isTag, type Child } from './core/dom';
 export { kitIcon, builtinIcon, KIT_ICONS, type IconName } from './core/icons';
 export { defineStyles, useStyles, joinStyles, type StyleDef } from './core/registry';
 export { cx, uid, resolveContent, contentNodes, deepActiveElement, prefersReducedMotion, type Content } from './core/utils';
@@ -60,3 +60,19 @@ export * from './settings/schematic';
 export * from './viewer/viewMath';
 export * from './viewer/zoomCanvas';
 export * from './viewer/lightbox';
+
+export * from './player/media';
+export * from './player/prefs';
+export * from './player/gestures';
+export * from './player/player';
+export * from './player/settings';
+export { playerIcon, PLAYER_ICONS } from './player/icons';
+
+export { setKitMotion, getKitMotion, motionLevel, type KitMotion } from './motion/motion';
+export { setKitHostData } from './root';
+export { setButtonSuccess, type ButtonSuccessOptions } from './primitives/button';
+export { segmented, getSegmentedValue, setSegmentedValue, type SegmentedOptions, type SegmentedOption } from './primitives/segmented';
+export { copyButton, type CopyButtonOptions } from './primitives/copyButton';
+export { holdButton, type HoldButtonOptions } from './primitives/holdButton';
+export { odometer, setOdometer, getOdometerValue, type OdometerOptions } from './primitives/odometer';
+export { numberStepper, getStepperValue, setStepperValue, type NumberStepperOptions } from './primitives/numberStepper';

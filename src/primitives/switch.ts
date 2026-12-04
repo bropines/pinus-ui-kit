@@ -4,6 +4,8 @@ import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { setValueHook } from '../core/valueHooks';
 import { switchStyles } from './switch.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { switchMotionStyles } from '../motion/switch.styles';
 
 export interface SwitchOptions {
   id?: string;
@@ -18,7 +20,7 @@ export interface SwitchOptions {
 
 /** role="switch" button; read state with isSwitchOn(), set it with setSwitch(). */
 export function switchControl(options: SwitchOptions = {}): HTMLButtonElement {
-  useStyles(switchStyles);
+  useStyles(switchStyles, motionTokenStyles, switchMotionStyles);
   const node = el(
     'button',
     { type: 'button', className: cx(`${P}-ui-switch`, options.className), disabled: !!options.disabled },

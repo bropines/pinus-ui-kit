@@ -19,12 +19,12 @@ function block(selector: string, props: CSSProperties, indent: string): string {
 
 /**
  * Converts a structured object of CSS rules into a CSS string.
- * Supports camelCase property names, pseudo-classes, @keyframes, @media and @supports blocks.
+ * Supports camelCase property names, pseudo-classes, @keyframes, @media, @supports and @container blocks.
  */
 export function css(rules: CSSRules): string {
   let out = '';
   for (const [selector, properties] of Object.entries(rules)) {
-    if (selector.startsWith('@media') || selector.startsWith('@supports') || selector.startsWith('@keyframes')) {
+    if (selector.startsWith('@media') || selector.startsWith('@supports') || selector.startsWith('@keyframes') || selector.startsWith('@container')) {
       out += `${selector} {\n`;
       for (const [sub, subProps] of Object.entries(properties as Record<string, CSSProperties>)) out += block(sub, subProps, '  ');
       out += `}\n`;

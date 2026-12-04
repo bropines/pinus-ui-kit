@@ -143,6 +143,8 @@ export function combobox(options: ComboboxOptions): HTMLButtonElement {
           option.value === current ? kitIcon('check', `${P}-ui-combobox__check`) : null,
         ]);
         item.setAttribute('role', 'option');
+        // Tests and projects find an option by its value, not by its (translated) text
+        item.dataset['value'] = option.value;
         item.setAttribute('aria-selected', String(option.value === current));
         if (option.disabled) item.setAttribute('aria-disabled', 'true');
         // pointerdown, not click: keeps focus in the search field until the choice is made

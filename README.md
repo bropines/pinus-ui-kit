@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.2.0
+npm i -D github:bropines/pinus-ui-kit#v0.3.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -88,13 +88,29 @@ That beats the site's `button {}` and `.post button {}` rules without `!importan
 A call-site override needs two classes too. `.lt-tokens` carries only the variables, without the reset, for third-party markup.
 
 A project with its own shadow root can call `mountKitStyles(root)` on it. The root then receives the kit CSS that is in use, and more as new components are drawn.
+The kit's sheet always goes first in `adoptedStyleSheets` (and its `<style>` fallback first in the root), so the project's own rules win ties of specificity with the kit's `:host *` reset, whatever order the two were added in.
 
 ## Components
 
 `button`, `setButtonLoading`, `input`, `textarea`, `select` (native), **`combobox`** (searchable select), `checkbox`,
 `switchControl` / `setSwitch` / `isSwitchOn`, `slider` / `setSliderValue`, `label`, `field` / `setFieldError`, `card` and its parts,
 `badge`, `separator`, `tabs`, `dialog`, `sheet`, `popover`, `tooltip` / `setTooltip`, `toast` / `dismissAllToasts`,
-`progress` / `setProgress`, `scrollArea`, `kbd`, `emptyState`, `skeleton` with `swapIn` / `collapseAway`.
+`progress` / `setProgress`, `scrollArea`, `kbd`, `emptyState`, `skeleton` with `swapIn` / `collapseAway`,
+`setButtonSuccess`, `segmented`, `copyButton`, `holdButton`, `numberStepper`, and `odometer` / `setOdometer`.
+
+**Motion.** Controls answer with short spring micro-interactions:
+
+- buttons squish and lift, and `setButtonSuccess` morphs a button into a check and back;
+- switch thumbs stretch and checks draw;
+- tabs and `segmented` slide a pill;
+- overlays spring in from their origin and fade out, and tooltips morph between texts;
+- toasts pile up, spread on hover and swipe away on touch;
+- `holdButton` fills while held, and `numberStepper` and `odometer` roll their digits.
+
+Each component adds only its own motion CSS, outside the classic sheet, so `kitStyles('kdl')` is unchanged.
+`setKitMotion('full' | 'subtle' | 'off' | null)` sets `data-motion` on the kit host. For light-DOM widgets, put `data-motion` on the `kitScope()`. The OS "reduce motion" setting always counts as off.
+Closed overlays stay in the root for about 160 ms with `data-state="closed"` while they animate out. Code that queries the root right after a close should skip `[data-state="closed"]`.
+`copyButton` takes a `write` function for `GM_setClipboard`.
 
 Behaviours: `dismissable` (Escape and outside press, stacked so the topmost layer closes first), `trapFocus`, `computePosition` / `autoPosition`, `createModal`.
 
@@ -190,6 +206,64 @@ view.zoomTo(2); view.fit(); view.toContent(x, y);
 
 The arithmetic is exported as pure functions: `fitZoom`, `fitted`, `zoomAround`, `wheelZoom`, `pinchView`, `toContent` and `toView`.
 
+## Video player
+
+`videoPlayer` is a complete player drawn with the kit. It has no dependencies (no Plyr, no `@require`), so it bundles into a userscript that Greasy Fork accepts.
+
+```ts
+const player = videoPlayer({
+  playlist: videos.map((v) => ({ src: v.url, title: v.name, poster: v.thumb, tracks: [] })),  // or source: url
+  store: { get: (k) => GM_getValue(k), set: (k, v) => GM_setValue(k, v) },   // any sync key-value store
+  storePrefix: 'kdl.',
+  labels: { play: () => t('player.play'), /* … every label can be a factory */ },
+  actions: (p) => [downloadButton],      // your buttons in the bar, before speed / loop / fullscreen
+  onSelect: (i, source) => markActive(i),
+});
+container.append(player.element);
+```
+
+- **Controls:**
+  - play/pause and a big play button before the first start;
+  - a seek bar you can drag, showing the buffered part and the time under the pointer;
+  - volume, which opens on hover;
+  - time, a speed menu, loop, captions (when tracks exist), picture in picture, fullscreen, and the playlist toggle.
+  
+  Choose and order them with `controls: ['play', 'volume', 'time', 'speed', 'loop', 'captions', 'pip', 'fullscreen', 'playlist']`. They hide after 2.5 s without movement while playing, and stay while the pointer is on them or a menu is open.
+- **Keys** (when the player has focus, or `keyboard: 'global'`):
+  - `k` or Space: play;
+  - ← →: seek by the seek step; ↑ ↓: volume;
+  - `m`: mute; `f`: fullscreen; `l`: loop; `c`: captions;
+  - `<` `>`: speed;
+  - `0`–`9`: jump to 0–90%; Home and End.
+  
+  Keys typed into fields are left alone.
+- **Gestures (`playerGestures`):**
+  - Middle: tap to play or pause (an icon flashes), double tap for fullscreen.
+  - Sides: tap to show or hide the controls, double tap to seek. Further taps keep seeking: +10, +20, +30.
+  - In fullscreen, by touch: swipe up and down on the right for volume, on the left for brightness.
+- **Playlist:** a list beside the video. It moves under the video when the player itself is narrow (a container query, so a player in a small card behaves like one on a phone). The next video plays at the end unless looping (`advance: false` turns that off).
+- **Remembered** in your store, under `player.<name>` (with `storePrefix`):
+  - volume, mute, speed, loop and captions, as last used;
+  - autoplay, the seek step, gestures, and resuming each video where it was left (`player.pos.<src>`).
+  
+  The project's defaults go in `defaults`.
+- **Settings rows:** `playerSettings({ store })` returns kit setting rows that use the same keys: default speed, default volume, seek step, autoplay, loop, captions, gestures and resume. Put them in any settings panel.
+- **The handle:** `play`, `pause`, `togglePlay`, `seek`, `seekBy`, `select`, `setSource`, `setPlaylist`, `setVolume`, `setMuted`, `setRate`, `setLoop`, `setCaptions`, `toggleFullscreen`, `togglePip`, `showControls`, `prefs`, `relabel` (after a locale change) and `destroy`.
+
+The gestures work on any player through a small adapter, Plyr included:
+
+```ts
+const off = playerGestures(plyr.elements.container, {
+  media: () => plyr.media,
+  togglePlay: () => plyr.togglePlay(),
+  showControls: (show) => plyr.toggleControls(show),
+  controlsHidden: () => plyr.elements.container.classList.contains('plyr--hide-controls'),
+  toggleFullscreen: () => plyr.fullscreen.toggle(),
+}, { seekStep: 10, formatSeek: (n) => t('seek', { n }) });
+```
+
+The helpers are exported too: `formatTime`, `seekTo`, `seekBy`, `seekWindow` (live streams included), `bufferedEnd`, `sideOf`, `toggleFullscreen`, and `readPlayerPrefs` / `writePlayerPref`.
+
 ## Themes, palettes, presets
 
 - Dark is the default (no attribute). Use `setKitTheme('light' | 'dark' | 'system' | null)` for the kit root, or `data-theme` on a `.<p>-scope`.
@@ -220,12 +294,29 @@ Focus and scroll position are kept too, so an unsaved form survives the language
 - In the light DOM, `ensureKit()` puts a `<style>` first in `<head>` (cascade order: call-site overrides win). If CSP blocks it, the kit detects the empty sheet, removes the element and adopts a sheet instead. The browser logs one CSP message for the blocked attempt. `ensureKit({ mode: 'adopted' })` skips the attempt.
 - Element styles are set only through `element.style.x = …`, `style.setProperty` and `style.cssText`. These are CSSOM calls, which CSP allows. `el()` refuses `innerHTML`/`outerHTML`, and `svgEl()` refuses a `style` attribute.
 - The test suite scans the sources for `rem`, `setAttribute('style'`, `innerHTML`, dynamic `import()`, `GM_`, `document.body` and writes to `window`.
+- `img-src` is a separate directive. The checkbox tick and the select chevron are small `data:` SVG images in the CSS, and a page whose `img-src` lacks `data:` hides them. Backdrop pictures (`backdropCss`) need their host allowed in `img-src`. The video player needs `media-src` for its sources (`blob:` for recorded clips).
+- Nothing evaluates strings (`eval`, `new Function`), and nothing writes markup, so the kit works under Trusted Types and under the MV3 extension CSP.
 
-## Hosts
+## Where it runs
 
-- **Greasy Fork / Sleazy Fork:** the kit bundles into your script as readable code. External libraries are only allowed from approved CDNs, and the kit needs none.
-- **Tampermonkey / Violentmonkey / AdGuard:** no `GM_*`. Everything is plain DOM. On AdGuard for Android, bottom sheets use `--<p>-kb` for the keyboard.
-- **MV3 extensions:** works in content scripts. Use `configureKit({ root })` when the extension owns a shadow root.
+The same code serves a website, a userscript and a browser extension. What differs is where the UI lives and who stores settings.
+
+- **A website** (the kit in the site's own bundle):
+  - Overlays go into the kit's own host on `<html>`, or render in place with `kitScope`.
+  - Server-rendered pages are fine, because nothing runs on import.
+  - Give every copy of the kit on one page its own prefix. Two copies with the same prefix share one host and one stylesheet.
+  - Each copy's Escape closes only its own top layer.
+- **Userscripts** (Tampermonkey, Violentmonkey, AdGuard on desktop and Android):
+  - No `GM_*` and no `@require`. The kit bundles into your script as readable code, which Greasy Fork and Sleazy Fork accept, since external libraries are only allowed from approved CDNs.
+  - Storage is yours: pass `GM_getValue`/`GM_setValue` to the player as `store`.
+  - Elements from the page realm (`unsafeWindow`, iframes, a Firefox sandbox) are recognised by `nodeType`/`localName`, never `instanceof`.
+  - On AdGuard for Android, bottom sheets use `--<p>-kb` for the keyboard.
+- **Extensions** (MV3, Chrome and Firefox):
+  - **Content scripts:** like a userscript. Use `configureKit({ root })` when the extension owns a shadow root.
+  - **Popup, options page and side panel:** the kit can draw the whole page. Render the main UI in place (`ensureKit()` + `kitScope(document.body)`, or `mountKitStyles` on your own root), and keep overlays for real overlays.
+  - **Popup size:** a popup is as big as its content. Give `body` a `min-width`/`min-height` big enough for any dialog you open, or prefer sheets and popovers there.
+  - **Storage:** `chrome.storage` is async. Load it into memory at startup and write through, and the sync `store` interface works.
+- **A filter or transform on `<html>`** (Dark Reader's filter mode, some site themes) moves and recolours `position: fixed` overlays. Put the host in `body` instead: `configureKit({ container: () => document.body })`.
 
 ## Migrating from the per-project copies
 

@@ -7,6 +7,9 @@ import { cx, resolveContent, uid, type Content } from '../core/utils';
 import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { popoverStyles } from './popover.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { popoverMotionStyles } from '../motion/popover.styles';
+import { cancelLeave, leave } from '../motion/exit';
 
 export interface PopoverOptions extends PositionOptions {
   /** Element that toggles the popover on click; may live in the page or the kit root. */
@@ -29,7 +32,7 @@ export interface PopoverHandle {
 
 /** Non-modal floating panel anchored to a trigger. Escape / outside click close it and return focus. */
 export function popover(options: PopoverOptions): PopoverHandle {
-  useStyles(popoverStyles);
+  useStyles(popoverStyles, motionTokenStyles, popoverMotionStyles);
   const { trigger } = options;
   const element = el('div', { id: uid(`${P}-ui-popover`), className: cx(`${P}-ui-popover`, options.className) });
   element.setAttribute('role', 'dialog');
@@ -46,7 +49,7 @@ export function popover(options: PopoverOptions): PopoverHandle {
     if (!cleanup.length) return;
     cleanup.forEach((fn) => fn());
     cleanup = [];
-    element.remove();
+    leave(element, () => element.remove());
     trigger.setAttribute('aria-expanded', 'false');
     if (restoreFocus) trigger.focus({ preventScroll: true });
     options.onOpenChange?.(false);
@@ -54,6 +57,7 @@ export function popover(options: PopoverOptions): PopoverHandle {
 
   const open = () => {
     if (cleanup.length) return;
+    cancelLeave(element);
     if (!rendered) {
       element.append(...resolveContent(options.content).filter((c): c is string | Node => !!c));
       rendered = true;

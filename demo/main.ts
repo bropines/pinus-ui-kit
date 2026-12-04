@@ -30,6 +30,16 @@ import {
   kitIcon,
   kitScope,
   lightbox,
+  copyButton,
+  holdButton,
+  numberStepper,
+  odometer,
+  setOdometer,
+  segmented,
+  setButtonSuccess,
+  setKitMotion,
+  playerSettings,
+  videoPlayer,
   setActionState,
   localeChanged,
   optionSetting,
@@ -129,6 +139,7 @@ body { margin: 0; }
 .demo-panel-tl { top: 56px; left: 0; } .demo-panel-tr { top: 56px; right: 0; } .demo-panel-bl { bottom: 56px; left: 0; } .demo-panel-br { bottom: 56px; right: 0; }
 .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .demo-muted { color: var(--uik-muted-foreground); font-size: 13px; }
+.demo-wide { grid-column: 1 / -1; }
 .demo-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .demo-thumbs button { all: unset; cursor: zoom-in; border-radius: var(--uik-radius); overflow: hidden; aspect-ratio: 1; background: var(--uik-muted); }
 .demo-thumbs button:focus-visible { outline: 2px solid var(--uik-ring); outline-offset: 2px; }
@@ -415,7 +426,7 @@ function viewerBlock(): HTMLElement {
     },
   });
   const thumbs = el('div', { className: 'demo-thumbs' }, pics.map((p, i) =>
-    el('button', { type: 'button', ariaLabel: `Open ${p.data}`, onClick: () => lb.open(i) }, [el('img', { src: p.fallback ?? p.src, alt: '' })])
+    el('button', { type: 'button', ariaLabel: `Open ${p.data}`, onClick: () => lb.open(i, { from: (idx) => thumbs.children[idx] ?? null }) }, [el('img', { src: p.fallback ?? p.src, alt: '' })])
   ));
   return block('Image viewer', [
     thumbs,
@@ -428,15 +439,97 @@ function viewerBlock(): HTMLElement {
   onChange: (i, item) => resetFor(item),
   onLoad: (img, item, box) => box.setDisplay(translated ?? null),
 });
-box.open(index)
+box.open(index, { from: (i) => thumbnails[i] })   // grows out of the thumbnail, flies back on close
 // the engine alone: zoomCanvas({ onSwipe, afterDraw }).setSource(img)`);
+}
+
+// ---- the video player: clips recorded in the browser from an animated canvas (no files to ship) --------
+function recordClip(seconds: number, hue: number, label: string): Promise<string> {
+  const c = document.createElement('canvas');
+  c.width = 640;
+  c.height = 360;
+  const g = c.getContext('2d');
+  const stream = (c as HTMLCanvasElement & { captureStream?: (fps: number) => MediaStream }).captureStream?.(30);
+  if (!g || !stream || typeof MediaRecorder === 'undefined') return Promise.reject(new Error('no MediaRecorder'));
+  const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) ?? '';
+  const rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 600_000 } : undefined);
+  const chunks: Blob[] = [];
+  rec.ondataavailable = (e) => chunks.push(e.data);
+  const start = performance.now();
+  let frame = 0;
+  const draw = () => {
+    const t = (performance.now() - start) / 1000;
+    g.fillStyle = `hsl(${(hue + t * 20) % 360} 60% 22%)`;
+    g.fillRect(0, 0, 640, 360);
+    g.fillStyle = `hsl(${(hue + 40) % 360} 80% 60%)`;
+    g.beginPath();
+    g.arc(320 + Math.cos(t * 2) * 200, 180 + Math.sin(t * 3) * 100, 36, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#fff';
+    g.font = '700 44px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillText(label, 320, 70);
+    g.font = '500 28px ui-monospace, monospace';
+    g.fillText(`${t.toFixed(1)} s`, 320, 330);
+    if (t < seconds) frame = requestAnimationFrame(draw);
+    else rec.stop();
+  };
+  return new Promise((resolve) => {
+    rec.onstop = () => {
+      cancelAnimationFrame(frame);
+      resolve(URL.createObjectURL(new Blob(chunks, { type: type || 'video/webm' })));
+    };
+    rec.start(250);
+    draw();
+  });
+}
+
+function playerBlock(): HTMLElement {
+  // A store over localStorage: the player and its settings rows read and write the same keys
+  const store = {
+    get: (k: string) => {
+      const v = localStorage.getItem(`uik-demo.${k}`);
+      return v == null ? undefined : JSON.parse(v);
+    },
+    set: (k: string, v: unknown) => localStorage.setItem(`uik-demo.${k}`, JSON.stringify(v)),
+  };
+  const status = el('p', { className: 'demo-muted', textContent: 'Recording two sample clips in the browser…' });
+  const slot = el('div', {});
+  const settings = el('div', { className: 'uik-ui-stack' }, playerSettings({ store }));
+  void Promise.all([recordClip(8, 200, 'Clip one'), recordClip(6, 320, 'Clip two')])
+    .then(([a, b]) => {
+      const player = videoPlayer({
+        playlist: [{ src: a, title: 'Clip one (8 s)' }, { src: b, title: 'Clip two (6 s)' }],
+        store,
+      });
+      slot.replaceChildren(player.element);
+      status.textContent = 'Tap or click the middle to play; double tap the sides to seek; keys: k, ← →, ↑ ↓, m, f, l, < >, 0–9. Settings below are the same store.';
+    })
+    .catch(() => {
+      status.textContent = 'This browser cannot record a sample clip (MediaRecorder); the player needs a video URL.';
+    });
+  const node = block('Video player', [slot, status, separator(), settings], `const player = videoPlayer({
+  playlist: [{ src, title }, …],      // or source: url
+  store,                               // { get(key), set(key, value) }: GM storage, localStorage…
+  labels: { play: () => t('play') },   // every label can be a factory
+  actions: (p) => [downloadButton],    // your buttons in the bar
+});
+container.append(player.element);
+settingsPanel.append(...playerSettings({ store }));
+// gestures alone, on any player (Plyr too):
+playerGestures(host, { media: () => video, togglePlay, toggleFullscreen })`);
+  node.classList.add('demo-wide');
+  return node;
 }
 
 function components(): HTMLElement[] {
   const loadingBtn = button({ label: 'Save', icon: 'check' });
   loadingBtn.addEventListener('click', () => {
     setButtonLoading(loadingBtn, true);
-    setTimeout(() => setButtonLoading(loadingBtn, false), 1200);
+    setTimeout(() => {
+      setButtonLoading(loadingBtn, false);
+      setButtonSuccess(loadingBtn);
+    }, 1200);
   });
   const bar = progress({ value: 30, ariaLabel: 'Progress' });
   let pct = 30;
@@ -475,6 +568,21 @@ function components(): HTMLElement[] {
 button({ label: 'Docs', href: url, target: '_blank', variant: 'outline' })
 button({ icon: 'search', size: 'icon', ariaLabel: 'Search' })
 setButtonLoading(btn, true)`),
+    (() => {
+      const odo = odometer(1234);
+      return block('Motion', [
+        row(el('span', { className: 'demo-muted', textContent: 'Motion' }), segmented({ ariaLabel: 'Motion', options: ['full', 'subtle', 'off'], value: 'full', onChange: (v) => setKitMotion(v as 'full' | 'subtle' | 'off') })),
+        row(segmented({ ariaLabel: 'Range', options: ['Day', 'Week', 'Month'], value: 'Week' })),
+        row(copyButton({ text: () => location.href, label: 'Copy link' }), holdButton({ label: 'Hold to delete', variant: 'destructive', onConfirm: () => toast({ title: 'Deleted', variant: 'success' }) })),
+        row(numberStepper({ value: 1, min: 0, max: 10, ariaLabel: 'Copies' }), odo, button({ label: 'Roll', variant: 'outline', size: 'sm', onClick: () => setOdometer(odo, Math.floor(Math.random() * 99999)) })),
+      ], `setButtonSuccess(save)                         // after setButtonLoading(save, false)
+segmented({ ariaLabel: 'Range', options: ['Day', 'Week', 'Month'], onChange })
+copyButton({ text: () => location.href, label: 'Copy link' })   // write: GM_setClipboard
+holdButton({ label: 'Hold to delete', variant: 'destructive', onConfirm })
+numberStepper({ value: 1, min: 0, max: 10, ariaLabel: 'Copies' })
+setOdometer(odometer(1234), 5678)
+setKitMotion('subtle')                         // 'full' | 'subtle' | 'off'`);
+    })(),
     block('Inputs', [
       emailField,
       field({ label: 'Notes', control: textarea({ placeholder: 'Several lines…', rows: 2 }) }),
@@ -525,6 +633,7 @@ kbd(['Ctrl', 'K'])
 tabs({ items: [{ value: 'a', label: 'Account', content: () => nodes }] })
 scrollArea({ maxHeight: '96px', children })`),
     viewerBlock(),
+    playerBlock(),
     block('Loading and empty', [
       slot,
       reload,

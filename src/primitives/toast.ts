@@ -8,6 +8,9 @@ import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { buttonStyles } from './button.styles';
 import { toastStyles } from './toast.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { toastMotionStyles } from '../motion/toast.styles';
+import { motionLevel } from '../motion/motion';
 
 export type ToastVariant = 'default' | 'success' | 'destructive' | 'warning' | 'loading';
 
@@ -59,9 +62,67 @@ function linkButton(link: { label: string; href: string }, onClick: () => void):
   return anchor;
 }
 
+const GAP = 8;
+
+/**
+ * Pile order and spread-out offsets: --<prefix>-toast-i (0 = newest) and --<prefix>-toast-y (px from
+ * the bottom when the pile spreads on hover). Closing toasts keep their place and are skipped.
+ */
+function restack(list: HTMLElement): void {
+  let y = 0;
+  let i = 0;
+  for (const item of Array.from(list.children) as HTMLElement[]) {
+    if (item.dataset['state'] === 'closed') continue;
+    item.style.setProperty(`--${P}-toast-i`, String(i++));
+    item.style.setProperty(`--${P}-toast-y`, `${y}px`);
+    y += item.offsetHeight + GAP;
+  }
+}
+
+/** Touch: drag a toast sideways to throw it away; a short drag springs back. */
+function swipeToDismiss(element: HTMLElement, dismiss: () => void): void {
+  const dxVar = `--${P}-toast-dx`;
+  let startX = 0;
+  let startT = 0;
+  let dx = 0;
+  let id: number | null = null;
+  element.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' || element.dataset['state'] === 'closed') return;
+    if ((event.target as Element).closest('button, a')) return;
+    id = event.pointerId;
+    startX = event.clientX;
+    startT = event.timeStamp;
+    dx = 0;
+  });
+  element.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== id) return;
+    dx = event.clientX - startX;
+    if (!('swiping' in element.dataset) && Math.abs(dx) > 6) {
+      element.dataset['swiping'] = '';
+      element.setPointerCapture?.(event.pointerId);
+    }
+    if ('swiping' in element.dataset) element.style.setProperty(dxVar, `${dx}px`);
+  });
+  const end = (event: PointerEvent) => {
+    if (event.pointerId !== id) return;
+    id = null;
+    if (!('swiping' in element.dataset)) return;
+    delete element.dataset['swiping'];
+    const speed = Math.abs(dx) / Math.max(1, event.timeStamp - startT);
+    if (event.type === 'pointerup' && (Math.abs(dx) > 80 || (Math.abs(dx) > 24 && speed > 0.5))) {
+      element.style.setProperty(`--${P}-toast-out`, dx > 0 ? '110%' : '-110%');
+      dismiss();
+    } else {
+      element.style.setProperty(dxVar, '0px');
+    }
+  };
+  element.addEventListener('pointerup', end);
+  element.addEventListener('pointercancel', end);
+}
+
 /** Shows a toast in the single kit queue (bottom-right). Newest on top, oldest dropped past MAX_VISIBLE. */
 export function toast(options: ToastOptions): ToastHandle {
-  useStyles(buttonStyles, toastStyles);
+  useStyles(buttonStyles, toastStyles, motionTokenStyles, toastMotionStyles);
   const list = getRegion();
   const element = el('li', { className: `${P}-ui-toast` });
   let current: ToastOptions = { ...options };
@@ -73,7 +134,8 @@ export function toast(options: ToastOptions): ToastHandle {
     clearTimeout(timer);
     if (!element.isConnected) return;
     element.dataset['state'] = 'closed';
-    setTimeout(() => element.remove(), 150);
+    restack(list);
+    setTimeout(() => element.remove(), motionLevel(element) === 'off' ? 150 : 240);
   };
   const arm = (ms: number) => {
     clearTimeout(timer);
@@ -127,9 +189,11 @@ export function toast(options: ToastOptions): ToastHandle {
   });
   element.addEventListener('mouseleave', () => remaining && arm(remaining));
 
+  swipeToDismiss(element, dismiss);
   render();
   list.prepend(element);
   Array.from(list.children).slice(MAX_VISIBLE).forEach((old) => old.remove());
+  restack(list);
 
   return {
     element,
@@ -137,6 +201,7 @@ export function toast(options: ToastOptions): ToastHandle {
     update: (next) => {
       current = { ...current, ...next };
       render();
+      restack(list);
     },
   };
 }

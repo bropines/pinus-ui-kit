@@ -20,6 +20,8 @@ export function kitRootId(): string {
 let host: HTMLElement | null = null;
 let theme: RootTheme | null = null;
 let accent: string | null = null;
+// Other data-* attributes kept on the host (data-motion, ...), put back on a recreated host
+const hostData = new Map<string, string>();
 const styledRoots = new WeakSet<ShadowRoot>();
 let watching = false;
 
@@ -61,7 +63,7 @@ function fullscreenElement(): Element | null {
 }
 
 /** Where the host belongs right now: the fullscreen element, the configured container, or <html>. */
-function hostParent(): Node {
+function hostParent(): Node | null {
   const config = getKitConfig();
   if (config.followFullscreen) {
     const fs = fullscreenElement();
@@ -70,9 +72,25 @@ function hostParent(): Node {
   return config.container?.() ?? document.documentElement;
 }
 
+let waitingForRoot = false;
+
 function placeHost(): void {
   if (!host) return;
   const parent = hostParent();
+  if (!parent) {
+    // At document-start <html> may not exist yet: place the host as soon as it does
+    if (!waitingForRoot) {
+      waitingForRoot = true;
+      const retry = new MutationObserver(() => {
+        if (!document.documentElement) return;
+        retry.disconnect();
+        waitingForRoot = false;
+        placeHost();
+      });
+      retry.observe(document, { childList: true });
+    }
+    return;
+  }
   if (host.parentNode !== parent) parent.appendChild(host);
 }
 
@@ -81,7 +99,9 @@ function updateKeyboardInset(): void {
   const vv = window.visualViewport;
   const target = activeHost();
   if (!target || !vv) return;
-  const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  // A pinch-zoomed page also shrinks the visual viewport: that is not a keyboard
+  const zoomed = typeof vv.scale === 'number' && Math.abs(vv.scale - 1) > 0.01;
+  const inset = zoomed ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
   target.style.setProperty(`--${P}-kb`, `${inset}px`);
 }
 
@@ -152,6 +172,22 @@ function applyHostState(): void {
   else delete node.dataset['theme'];
   if (accent) node.dataset['accent'] = accent;
   else delete node.dataset['accent'];
+  hostData.forEach((value, key) => (node.dataset[key] = value));
+}
+
+/**
+ * Sets a data-* attribute on the kit host (or the project's root host) and keeps it for a host that
+ * is recreated; null removes it. `key` is a dataset key (camelCase): "motion" for data-motion.
+ */
+export function setKitHostData(key: string, value: string | null): void {
+  const node = getKitHost();
+  if (value === null) {
+    hostData.delete(key);
+    delete node.dataset[key];
+  } else {
+    hostData.set(key, value);
+  }
+  applyHostState();
 }
 
 /**

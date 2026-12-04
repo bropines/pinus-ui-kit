@@ -3,6 +3,8 @@ import { cx } from '../core/utils';
 import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { progressStyles } from './progress.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { progressMotionStyles } from '../motion/progress.styles';
 
 export interface ProgressOptions {
   /** 0..max; omit or null for an indeterminate bar. */
@@ -13,7 +15,7 @@ export interface ProgressOptions {
 }
 
 export function progress(options: ProgressOptions = {}): HTMLDivElement {
-  useStyles(progressStyles);
+  useStyles(progressStyles, motionTokenStyles, progressMotionStyles);
   const node = el('div', { className: cx(`${P}-ui-progress`, options.className) }, [
     el('div', { className: `${P}-ui-progress__indicator` }),
   ]);

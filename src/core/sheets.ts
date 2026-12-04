@@ -45,7 +45,9 @@ function adopt(root: Document | ShadowRoot, sheet: CSSStyleSheet, cssText: strin
   try {
     sheet.replaceSync(cssText);
     const r = root as AdoptingRoot;
-    if (!r.adoptedStyleSheets.includes(sheet)) r.adoptedStyleSheets = [...r.adoptedStyleSheets, sheet];
+    // First in the list: the project's own sheets come later and win ties of specificity (the kit's
+    // `:host *` reset against a project rule), whatever order the two were added in
+    if (!r.adoptedStyleSheets.includes(sheet)) r.adoptedStyleSheets = [sheet, ...r.adoptedStyleSheets];
     return true;
   } catch {
     return false;

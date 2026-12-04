@@ -1,3 +1,4 @@
+import { isElement } from '../core/dom';
 export type Side = 'top' | 'bottom' | 'left' | 'right';
 export type Align = 'start' | 'center' | 'end';
 
@@ -21,7 +22,7 @@ export function computePosition(
   floating: HTMLElement,
   { side = 'bottom', align = 'center', offset = 6, padding = 8 }: PositionOptions = {}
 ): { x: number; y: number; side: Side } {
-  const a = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
+  const a = isElement(anchor) ? anchor.getBoundingClientRect() : anchor;
   const w = floating.offsetWidth;
   const h = floating.offsetHeight;
   const vw = window.innerWidth;

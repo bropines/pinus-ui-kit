@@ -81,3 +81,109 @@ export const toView = (view: View, x: number, y: number): { x: number; y: number
   x: view.x + x * view.zoom,
   y: view.y + y * view.zoom,
 });
+
+// ---- Motion: easing, interpolation between views, and fling physics -------------------------
+
+/** Ease-out: fast start, gentle stop. */
+export const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
+
+/**
+ * Ease-out with a small overshoot past the end before settling, like a light spring.
+ * `overshoot` 0 is a plain ease-out; the default 1.1 goes about 3% past the target.
+ */
+export function easeOutBack(t: number, overshoot = 1.1): number {
+  const u = t - 1;
+  return 1 + (overshoot + 1) * u ** 3 + overshoot * u ** 2;
+}
+
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/**
+ * The view `t` of the way from `a` to `b` (t may run past 1 for an overshoot). Zoom moves
+ * geometrically, so zooming in and out feel equally fast, and the point the two views share stays
+ * where it is: an animated zoom around the pointer keeps the content under the pointer still.
+ * Views with the same zoom just slide.
+ */
+export function lerpView(a: View, b: View, t: number): View {
+  if (t === 0) return { ...a };
+  if (t === 1) return { ...b };
+  if (Math.abs(b.zoom - a.zoom) <= 1e-9 * Math.max(a.zoom, b.zoom) || a.zoom <= 0 || b.zoom <= 0) {
+    return { zoom: lerp(a.zoom, b.zoom, t), x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) };
+  }
+  const zoom = a.zoom * (b.zoom / a.zoom) ** t;
+  // The content point that sits at the same view point in both views
+  const cx = (a.x - b.x) / (b.zoom - a.zoom);
+  const cy = (a.y - b.y) / (b.zoom - a.zoom);
+  const px = a.x + cx * a.zoom;
+  const py = a.y + cy * a.zoom;
+  return { zoom, x: px - cx * zoom, y: py - cy * zoom };
+}
+
+export interface PointerSample {
+  x: number;
+  y: number;
+  /** Milliseconds (performance.now()). */
+  t: number;
+}
+
+export interface Velocity {
+  /** CSS pixels per millisecond. */
+  x: number;
+  y: number;
+}
+
+/**
+ * The pointer's velocity over the last `span` ms before `now`, from its samples (oldest
+ * first). A finger that stopped before lifting has no velocity.
+ */
+export function estimateVelocity(samples: ReadonlyArray<PointerSample>, now: number, span = 80): Velocity {
+  const recent = samples.filter((s) => s.t >= now - span && s.t <= now);
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  if (!first || !last || last.t - first.t < 1) return { x: 0, y: 0 };
+  const dt = last.t - first.t;
+  return { x: (last.x - first.x) / dt, y: (last.y - first.y) / dt };
+}
+
+/**
+ * Where the content may glide: a picture wider than the view keeps the view covered, a narrower
+ * one stays inside it. Same for height.
+ */
+export function panBounds(content: Size, view: Size, zoom: number): { minX: number; maxX: number; minY: number; maxY: number } {
+  const dx = view.width - content.width * zoom;
+  const dy = view.height - content.height * zoom;
+  return { minX: Math.min(0, dx), maxX: Math.max(0, dx), minY: Math.min(0, dy), maxY: Math.max(0, dy) };
+}
+
+/**
+ * One step of a fling: the view moves by the velocity and the velocity decays exponentially
+ * (`tau` ms is the time constant; the total glide is about velocity × tau). It never carries the
+ * picture further out of `panBounds`: an axis that reaches its edge stops there.
+ */
+export function flingStep(
+  view: View,
+  velocity: Velocity,
+  dt: number,
+  content: Size,
+  viewSize: Size,
+  tau = 325
+): { view: View; velocity: Velocity } {
+  const b = panBounds(content, viewSize, view.zoom);
+  const decay = Math.exp(-dt / tau);
+  // Distance covered while decaying over dt: v × tau × (1 − e^(−dt/tau))
+  const axis = (pos: number, v: number, min: number, max: number): [number, number] => {
+    let next = pos + v * tau * (1 - decay);
+    let nv = v * decay;
+    if (v > 0 && next > max) {
+      next = Math.max(pos, max);
+      nv = 0;
+    } else if (v < 0 && next < min) {
+      next = Math.min(pos, min);
+      nv = 0;
+    }
+    return [next, nv];
+  };
+  const [x, vx] = axis(view.x, velocity.x, b.minX, b.maxX);
+  const [y, vy] = axis(view.y, velocity.y, b.minY, b.maxY);
+  return { view: { zoom: view.zoom, x, y }, velocity: { x: vx, y: vy } };
+}

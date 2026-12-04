@@ -1,3 +1,4 @@
+import { isTag } from '../core/dom';
 // Redrawing a screen (after a locale change, say) without losing what the user typed but has not
 // saved yet. Before the rebuild every keyed control's value is read; after it, the controls with the
 // same keys get those values back, and the focused control gets focus back.
@@ -39,11 +40,11 @@ interface Saved {
 function read(node: Element): Saved | null {
   const hook = getValueHook(node);
   if (hook) return { value: hook.get() };
-  if (node instanceof HTMLInputElement) {
+  if (isTag(node, 'input')) {
     if (node.type === 'file' || node.type === 'password') return null;
     return node.type === 'checkbox' || node.type === 'radio' ? { value: node.value, checked: node.checked } : { value: node.value };
   }
-  if (node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement) return { value: node.value };
+  if (isTag(node, 'textarea') || isTag(node, 'select')) return { value: node.value };
   if (node.getAttribute('role') === 'switch') return { value: String(node.getAttribute('aria-checked') === 'true') };
   return null;
 }
@@ -51,8 +52,8 @@ function read(node: Element): Saved | null {
 function write(node: Element, saved: Saved): void {
   const hook = getValueHook(node);
   if (hook) return hook.set(saved.value);
-  if (node instanceof HTMLInputElement && saved.checked !== undefined) node.checked = saved.checked;
-  else if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement) node.value = saved.value;
+  if (isTag(node, 'input') && saved.checked !== undefined) node.checked = saved.checked;
+  else if (isTag(node, 'input') || isTag(node, 'textarea') || isTag(node, 'select')) node.value = saved.value;
 }
 
 /** Reads every keyed control under a root: key → value (radios by key + value). */
@@ -63,7 +64,7 @@ export function captureValues(root: ParentNode): Map<string, Saved> {
     if (!key) return;
     const saved = read(node);
     if (!saved) return;
-    const id = node instanceof HTMLInputElement && node.type === 'radio' ? `${key}\u0000${node.value}` : key;
+    const id = isTag(node, 'input') && node.type === 'radio' ? `${key}\u0000${node.value}` : key;
     out.set(id, saved);
   });
   return out;
@@ -74,7 +75,7 @@ export function restoreValues(root: ParentNode, values: Map<string, Saved>): voi
   root.querySelectorAll(FIELDS).forEach((node) => {
     const key = keyOf(node);
     if (!key) return;
-    const id = node instanceof HTMLInputElement && node.type === 'radio' ? `${key}\u0000${node.value}` : key;
+    const id = isTag(node, 'input') && node.type === 'radio' ? `${key}\u0000${node.value}` : key;
     const saved = values.get(id);
     if (saved) write(node, saved);
   });

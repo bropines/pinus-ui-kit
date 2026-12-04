@@ -64,3 +64,13 @@ export function svgEl<K extends keyof SVGElementTagNameMap>(
   appendChildren(node, children);
   return node;
 }
+
+// Realm-safe checks. `instanceof HTMLElement` is false for an element from another realm: a Firefox
+// userscript sandbox or content script holding page objects, or an iframe's document.
+/** Whether `node` is an element (of any realm). */
+export const isElement = (node: unknown): node is Element => !!node && (node as Node).nodeType === 1;
+
+/** Whether `node` is an element with this tag name (lowercase, any realm): `isTag(node, 'input')`. */
+export function isTag<K extends keyof HTMLElementTagNameMap>(node: unknown, tag: K): node is HTMLElementTagNameMap[K] {
+  return isElement(node) && node.localName === tag;
+}

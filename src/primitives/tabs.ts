@@ -3,6 +3,9 @@ import { cx, resolveContent, uid, type Content } from '../core/utils';
 import { P } from '../core/config';
 import { useStyles } from '../core/registry';
 import { tabsStyles } from './tabs.styles';
+import { motionTokenStyles } from '../motion/tokens.styles';
+import { tabsMotionStyles } from '../motion/tabs.styles';
+import { pillTracker } from '../motion/pill';
 
 export interface TabItem {
   value: string;
@@ -22,7 +25,7 @@ export interface TabsOptions {
 
 /** WAI-ARIA tabs: roving tabindex, arrows/Home/End move and activate. */
 export function tabs(options: TabsOptions): HTMLDivElement {
-  useStyles(tabsStyles);
+  useStyles(tabsStyles, motionTokenStyles, tabsMotionStyles);
   const base = uid(`${P}-ui-tabs`);
   const list = el('div', { className: `${P}-ui-tabs__list` });
   list.setAttribute('role', 'tablist');
@@ -61,8 +64,14 @@ export function tabs(options: TabsOptions): HTMLDivElement {
       if (active && focus) entry.tab.focus();
     }
     root.dataset['value'] = value;
+    movePill();
     if (notify) options.onChange?.(value);
   };
+  const movePill = pillTracker(
+    list,
+    () => entries.find((e) => e.item.value === root.dataset['value'])?.tab,
+    entries.map((e) => e.tab)
+  );
 
   entries.forEach(({ item, tab }) => tab.addEventListener('click', () => select(item.value)));
   list.addEventListener('keydown', (event) => {
