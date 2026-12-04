@@ -32,7 +32,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   const element = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
     if (value === undefined) continue;
-    if (isMarkupProp(key)) throw new Error(`userscript-ui-kit: el() does not take ${key}`);
+    if (isMarkupProp(key)) throw new Error(`pinus-ui-kit: el() does not take ${key}`);
     if (key === 'style' && typeof value === 'object' && value !== null) {
       Object.assign(element.style, value);
     } else if (key === 'dataset' && typeof value === 'object' && value !== null) {
@@ -58,7 +58,7 @@ export function svgEl<K extends keyof SVGElementTagNameMap>(
   const node = document.createElementNS(SVG_NS, tag);
   for (const [name, value] of Object.entries(attrs)) {
     if (value === undefined) continue;
-    if (name === 'style') throw new Error('userscript-ui-kit: svgEl() does not take a style attribute');
+    if (name === 'style') throw new Error('pinus-ui-kit: svgEl() does not take a style attribute');
     node.setAttribute(name, String(value));
   }
   appendChildren(node, children);

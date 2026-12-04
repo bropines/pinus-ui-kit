@@ -21,7 +21,7 @@ jobs:
         with:
           path: demo-dist
   pages:
-    # The demo page: https://bropines.github.io/userscript-ui-kit/
+    # The demo page: https://bropines.github.io/pinus-ui-kit/
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: check
     runs-on: ubuntu-latest

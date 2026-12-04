@@ -87,7 +87,7 @@ const PREFIX_RE = /^[a-z][a-z0-9]*$/;
  */
 export function configureKit(options: Partial<KitConfig>): void {
   if (options.prefix !== undefined) {
-    if (!PREFIX_RE.test(options.prefix)) throw new Error(`userscript-ui-kit: bad prefix "${options.prefix}"`);
+    if (!PREFIX_RE.test(options.prefix)) throw new Error(`pinus-ui-kit: bad prefix "${options.prefix}"`);
     P = options.prefix;
   }
   Object.assign(config, options, {

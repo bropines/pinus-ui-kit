@@ -67,8 +67,8 @@ import {
 
 type Lang = 'en' | 'ru';
 const STRINGS = {
-  en: { title: 'userscript-ui-kit', lead: 'Every component, the settings pattern and themes. This page runs under a strict CSP (no inline styles): if it looks right, CSP mode works.', name: 'Your name', nameHint: 'Type something, then switch the language: the text stays.', corner: 'Button corner', radius: 'Corners', theme: 'Theme', accent: 'Accent', font: 'Font', language: 'Translate to', save: 'Save', close: 'Close', search: 'Search', noResults: 'Nothing found' },
-  ru: { title: 'userscript-ui-kit', lead: 'Все компоненты, шаблон настроек и темы. Страница работает под строгим CSP (без inline-стилей): если всё выглядит правильно, режим CSP работает.', name: 'Ваше имя', nameHint: 'Напишите что-нибудь и переключите язык: текст останется.', corner: 'Угол кнопки', radius: 'Скругление', theme: 'Тема', accent: 'Акцент', font: 'Шрифт', language: 'Переводить на', save: 'Сохранить', close: 'Закрыть', search: 'Поиск', noResults: 'Ничего не найдено' },
+  en: { title: 'pinus-ui-kit', lead: 'Every component, the settings pattern and themes. This page runs under a strict CSP (no inline styles): if it looks right, CSP mode works.', name: 'Your name', nameHint: 'Type something, then switch the language: the text stays.', corner: 'Button corner', radius: 'Corners', theme: 'Theme', accent: 'Accent', font: 'Font', language: 'Translate to', save: 'Save', close: 'Close', search: 'Search', noResults: 'Nothing found' },
+  ru: { title: 'pinus-ui-kit', lead: 'Все компоненты, шаблон настроек и темы. Страница работает под строгим CSP (без inline-стилей): если всё выглядит правильно, режим CSP работает.', name: 'Ваше имя', nameHint: 'Напишите что-нибудь и переключите язык: текст останется.', corner: 'Угол кнопки', radius: 'Скругление', theme: 'Тема', accent: 'Акцент', font: 'Шрифт', language: 'Переводить на', save: 'Сохранить', close: 'Закрыть', search: 'Поиск', noResults: 'Ничего не найдено' },
 } as const;
 let lang: Lang = 'en';
 const t = (key: keyof (typeof STRINGS)['en']) => () => STRINGS[lang][key];
@@ -469,7 +469,7 @@ function components(): HTMLElement[] {
   return [
     block('Buttons', [
       row(button({ label: 'Default' }), button({ label: 'Secondary', variant: 'secondary' }), button({ label: 'Outline', variant: 'outline' }), button({ label: 'Ghost', variant: 'ghost' })),
-      row(button({ label: 'Destructive', variant: 'destructive' }), button({ label: 'Link', variant: 'link' }), button({ label: 'Docs', href: 'https://github.com/bropines/userscript-ui-kit', target: '_blank', variant: 'outline', iconRight: 'chevron-down' })),
+      row(button({ label: 'Destructive', variant: 'destructive' }), button({ label: 'Link', variant: 'link' }), button({ label: 'Docs', href: 'https://github.com/bropines/pinus-ui-kit', target: '_blank', variant: 'outline', iconRight: 'chevron-down' })),
       row(button({ label: 'Small', size: 'sm' }), button({ label: 'Large', size: 'lg' }), button({ icon: 'search', size: 'icon', ariaLabel: 'Search' }), loadingBtn),
     ], `button({ label: 'Save', icon: 'check' })
 button({ label: 'Docs', href: url, target: '_blank', variant: 'outline' })

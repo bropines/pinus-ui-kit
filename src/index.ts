@@ -1,4 +1,4 @@
-// userscript-ui-kit: a shadcn-style DOM UI kit for userscripts and extensions.
+// pinus-ui-kit: a shadcn-style DOM UI kit for userscripts and extensions.
 // Nothing here runs on import: every export is a function, a type or a constant.
 
 export { configureKit, getKitConfig, kitString, text, type KitConfig, type KitStrings, type Label, type IconFactory } from './core/config';

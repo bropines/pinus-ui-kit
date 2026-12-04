@@ -1,9 +1,9 @@
-# Migrating to userscript-ui-kit
+# Migrating to pinus-ui-kit
 
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/userscript-ui-kit#v0.2.0
+npm i -D github:bropines/pinus-ui-kit#v0.2.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
@@ -21,7 +21,7 @@ With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so 
      container: () => document.body,                      // where #kdl-root lived; optional
    });
    ```
-2. Replace imports from `../kit` (or `src/ui/kit`) with `'userscript-ui-kit'`. The names are the same, except for these:
+2. Replace imports from `../kit` (or `src/ui/kit`) with `'pinus-ui-kit'`. The names are the same, except for these:
    - `KIT_ROOT_ID` becomes `kitRootId()`.
    - `kitStyles` and `lightDomKitStyles` become functions: `kitStyles()`, `lightDomKitStyles()`.
    - `KIT_DARK_TOKENS` becomes `kitDarkTokens()`. It returns the `--kdl-*` variables only, without `colorScheme: dark`; set `color-scheme` yourself if you relied on it. `kitIconTokens(onPrimary, muted)` is unchanged.

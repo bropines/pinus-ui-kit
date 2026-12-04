@@ -1,4 +1,4 @@
-# userscript-ui-kit
+# pinus-ui-kit
 
 A small shadcn/ui look-alike in vanilla TypeScript for userscripts and browser extensions. Each component is a
 function that returns a real DOM element. It has no runtime dependencies and no framework, and nothing runs on import.
@@ -17,7 +17,7 @@ The rules the three projects learned the hard way are kept:
 - **Tree-shakeable.** `"sideEffects": false`, and each component adds only its own CSS when it is first drawn. A bundle that draws one button carries one button.
 - **Host-agnostic.** No `GM_*`, no dynamic `import()`, no globals. It runs in Tampermonkey, Violentmonkey, AdGuard (desktop and Android) and MV3 extensions, and builds pass Greasy Fork and Sleazy Fork review.
 
-**Demo:** <https://bropines.github.io/userscript-ui-kit/>, or `npm run demo` to build `demo-dist/index.html`, a static page you open in the browser.
+**Demo:** <https://bropines.github.io/pinus-ui-kit/>, or `npm run demo` to build `demo-dist/index.html`, a static page you open in the browser.
 It shows every component and the settings pattern in dark, light and preset themes, with a "Code" toggle on each block. The page runs under a strict CSP.
 
 ## Install
@@ -25,11 +25,11 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/userscript-ui-kit#v0.2.0
+npm i -D github:bropines/pinus-ui-kit#v0.2.0
 ```
 
-npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/userscript-ui-kit.git#…`.
-A CI runner without an SSH key then fails on `npm ci`. Change it to `git+https://github.com/bropines/userscript-ui-kit.git#…`
+npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
+A CI runner without an SSH key then fails on `npm ci`. Change it to `git+https://github.com/bropines/pinus-ui-kit.git#…`
 (the commit hash stays), or run `git config --global url."https://github.com/".insteadOf ssh://git@github.com/` in the CI job before `npm ci`.
 
 The package ships readable TypeScript (`exports` → `src/index.ts`), so it bundles unminified into the userscript.
@@ -39,7 +39,7 @@ It typechecks under the strictest flags the projects use: `strict`, `noUnchecked
 ## Start
 
 ```ts
-import { configureKit, button, dialog, toast } from 'userscript-ui-kit';
+import { configureKit, button, dialog, toast } from 'pinus-ui-kit';
 
 configureKit({
   prefix: 'lt',                                    // lowercase letters/digits; default "uik"
@@ -125,7 +125,7 @@ This is BetterFanbox's pattern. Options are tiles, and each tile has a sample of
 The example for the chosen option shows under the control. A live mock-up redraws as values change.
 
 ```ts
-import { optionSetting, schematic, cornerSample, paletteSwatch, previewSlot, colorPicker, PRESETS } from 'userscript-ui-kit';
+import { optionSetting, schematic, cornerSample, paletteSwatch, previewSlot, colorPicker, PRESETS } from 'pinus-ui-kit';
 
 const preview = previewSlot({ stage: true, render: () => myPanelMockup(state) });   // a slot: you draw it
 
