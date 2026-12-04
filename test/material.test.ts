@@ -107,6 +107,36 @@ describe('Material skin', () => {
     }
   });
 
+  it('moves on the M3 Expressive springs, as linear() with a bezier fallback', () => {
+    const css = kit.materialSkinStyles.css;
+    for (const name of ['fast-spatial', 'default-spatial', 'fast-effects', 'default-effects']) {
+      expect(css).toMatch(new RegExp(`--__P__-m3-${name}: linear\\(0, [^)]+, 1\\);`));
+      expect(css).toMatch(new RegExp(`--__P__-m3-${name}-dur: \\d+ms;`));
+    }
+    // fast spatial (stiffness 800, damping 0.6) overshoots; effects springs never do
+    const curve = (name: string) => (new RegExp(`--__P__-m3-${name}: linear\\(([^)]+)\\)`).exec(css)?.[1] ?? '').split(', ').map(Number);
+    expect(Math.max(...curve('fast-spatial'))).toBeGreaterThan(1.05);
+    expect(Math.max(...curve('fast-effects'))).toBeLessThanOrEqual(1);
+    expect(css).toContain('@supports (transition-timing-function: linear(0, 1))');
+    expect(css).toContain('border-radius var(--__P__-m3-fast-spatial-dur');
+  });
+
+  it('draws the wavy bar from an SVG sine and flattens it near the ends', () => {
+    const css = kit.materialSkinStyles.css;
+    expect(css).toContain('mask: url("data:image/svg+xml,');
+    expect(css).toContain('[data-edge]');
+    const bar = kit.progress({ value: 5 });
+    expect(bar.dataset['edge']).toBe('start');
+    kit.setProgress(bar, 50);
+    expect(bar.dataset['edge']).toBeUndefined();
+    kit.setProgress(bar, 97);
+    expect(bar.dataset['edge']).toBe('end');
+    kit.setProgress(bar, null);
+    expect(bar.dataset['edge']).toBeUndefined();
+    // Where CSP blocks data: images the roots get data-wave="flat": no mask, a flat bar
+    expect(css).toContain('.__P__-scope[data-skin="material"][data-wave="flat"] .__P__-ui-progress__indicator::before { display: none; }');
+  });
+
   it('keeps motion off when the page asks for it', () => {
     expect(kit.materialSkinStyles.css).toContain(':not([data-motion="off"])');
     expect(kit.materialSkinStyles.css).toContain('prefers-reduced-motion: no-preference');

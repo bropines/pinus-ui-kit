@@ -34,11 +34,17 @@ export function setProgress(node: HTMLElement, value: number | null): void {
   if (value === null) {
     node.removeAttribute('aria-valuenow');
     node.dataset['state'] = 'indeterminate';
+    delete node.dataset['edge'];
     if (indicator) indicator.style.transform = '';
     return;
   }
   const clamped = Math.max(0, Math.min(max, value));
   node.setAttribute('aria-valuenow', String(clamped));
   node.dataset['state'] = clamped >= max ? 'complete' : 'loading';
+  // Near either end (as M3's wavy bar flattens there): 'start' up to 10%, 'end' from 95%
+  const share = clamped / max;
+  if (share <= 0.1) node.dataset['edge'] = 'start';
+  else if (share >= 0.95) node.dataset['edge'] = 'end';
+  else delete node.dataset['edge'];
   if (indicator) indicator.style.transform = `translateX(-${100 - (clamped / max) * 100}%)`;
 }

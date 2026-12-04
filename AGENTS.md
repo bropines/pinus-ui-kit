@@ -84,7 +84,8 @@ Options objects take labels as `Label` (a string or a factory, for locale change
 - Skin colours read `--P-m3-<role>` and fall back to kit tokens, so a skin works over any theme.
 - A skin must not undo motion off or subtle: its easing and duration overrides sit behind `:not([data-motion="off"]):not([data-motion="subtle"])` and `prefers-reduced-motion: no-preference`.
 - The Material skin animates `border-radius` on buttons (M3 Expressive shape morph). It is paint only, and it is the one exception to "transform, opacity, scale, filter".
-- The wavy progress is a mask of radial gradients, not an SVG or a data: URL, because CSP can block those in masks.
+- The skin's motion is the M3 Expressive spring scheme (Compose's `ExpressiveMotionTokens`), turned into `linear()` by `spring()` in `theme/material.styles.ts`, with cubic-bezier fallbacks. Use `on(property, 'fast-spatial' | 'default-spatial' | 'fast-effects' | …)` for transitions: spatial springs for position, size and shape, effects springs for colour and opacity.
+- The wavy progress follows Compose's tokens (40px sine, 10px box, 4px stroke, 4px gap, 4px stop dot) and is an SVG mask from a data: URL. A blocked mask image hides the element completely, so `skin.ts` probes data: images once and marks the roots `data-wave="flat"` when CSP blocks them; the bar is then flat.
 
 ## Sliding pills
 

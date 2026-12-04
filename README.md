@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.8.0
+npm i -D github:bropines/pinus-ui-kit#v0.8.1
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -416,8 +416,9 @@ A skin restyles the kit's own markup, so the same `button()`, `switchControl()` 
 - `variant: 'secondary'` becomes a tonal button;
 - the switch gets an outlined track, and its thumb grows and shows a check;
 - the slider gets a thick track and a bar handle;
-- progress becomes the wavy line, then a gap, the flat rest of the track and a stop dot;
-- fields are outlined, surfaces use M3's containers and radii, and the motion uses M3's springs.
+- progress becomes the wavy line (a 40px sine that travels, and lies flat near 0% and 100%), then a gap, the flat rest of the track and a stop dot;
+- fields are outlined, surfaces use M3's containers and radii;
+- the motion is M3 Expressive's spring scheme with its real stiffness and damping: pills and switch thumbs bounce, colours settle without overshoot, pressed buttons and items squeeze and spring back.
 
 The colours come from one seed. `materialScheme` builds tonal palettes, where tone is CIELAB L* as in M3's HCT, and from them every role for light and dark: primary, containers, surfaces, outline, inverse. The baseline seed `#6750a4` gives Google's baseline scheme to within a few RGB steps.
 

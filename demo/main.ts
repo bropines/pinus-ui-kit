@@ -276,6 +276,12 @@ function paintMaterial(node: HTMLElement): void {
   node.dataset['theme'] = state.m3dark ? 'dark' : 'light';
 }
 
+/** One light/dark switch for the demo: the Material mode, and the kit theme unless a preset is picked. */
+function setMode(dark: boolean): void {
+  state.m3dark = dark;
+  if (!state.theme.startsWith('preset:')) state.theme = dark ? 'dark' : 'light';
+}
+
 function applyTheme(): void {
   if (state.skin === 'material') {
     paintMaterial(scope);
@@ -375,6 +381,7 @@ function settingsForm(): Child[] {
       value: state.theme,
       onChange: (v) => {
         state.theme = v;
+        if (v === 'dark' || v === 'light') state.m3dark = v === 'dark';
         applyTheme();
       },
       options: [
@@ -1003,7 +1010,7 @@ function materialPage(): HTMLElement[] {
   const controls = el('div', { className: 'uik-ui-stack' });
   redrawable(controls, () => [
     field({ label: 'Skin', control: segmented({ ariaLabel: 'Skin', key: 'm3-skin', value: state.skin, options: [{ value: 'kit', label: 'Kit' }, { value: 'material', label: 'Material 3 Expressive', icon: 'sparkles' }], onChange: (v) => { state.skin = v as 'kit' | 'material'; saveM3(); applyTheme(); } }) }),
-    field({ label: 'Seed colour', description: 'Every role comes from this one colour.', control: row(
+    field({ label: 'Seed colour', description: 'Every role comes from this one colour (Material skin only).', control: row(
       colorPicker({ key: 'm3-seed', value: state.seed, ariaLabel: 'Seed colour', swatches: M3_SEEDS, onInput: (hex) => { state.seed = hex; applyTheme(); }, onChange: () => saveM3() }),
       ...M3_SEEDS.slice(0, 6).map((hex) => {
         const b = el('button', { type: 'button', className: 'demo-seed', title: hex, ariaLabel: `Seed ${hex}` });
@@ -1013,7 +1020,7 @@ function materialPage(): HTMLElement[] {
       })
     ) }),
     field({ label: 'Scheme', control: segmented({ ariaLabel: 'Scheme', key: 'm3-variant', value: state.m3variant, options: [{ value: 'tonal', label: 'Tonal spot' }, { value: 'vibrant', label: 'Vibrant' }, { value: 'neutral', label: 'Neutral' }], onChange: (v) => { state.m3variant = v as 'tonal' | 'vibrant' | 'neutral'; saveM3(); applyTheme(); } }) }),
-    field({ label: 'Mode', control: segmented({ ariaLabel: 'Mode', key: 'm3-mode', value: state.m3dark ? 'dark' : 'light', options: [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], onChange: (v) => { state.m3dark = v === 'dark'; saveM3(); applyTheme(); } }) }),
+    field({ label: 'Mode', description: 'Light or dark for both skins.', control: segmented({ ariaLabel: 'Mode', key: 'm3-mode', value: state.m3dark ? 'dark' : 'light', options: [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], onChange: (v) => { setMode(v === 'dark'); saveM3(); applyTheme(); } }) }),
   ]);
 
   const strips = el('div', { className: 'demo-tones' });
@@ -1103,7 +1110,7 @@ function loadM3(): void {
     if (saved.skin === 'material' || saved.skin === 'kit') state.skin = saved.skin;
     if (saved.seed) state.seed = saved.seed;
     if (saved.variant === 'tonal' || saved.variant === 'vibrant' || saved.variant === 'neutral') state.m3variant = saved.variant;
-    if (typeof saved.dark === 'boolean') state.m3dark = saved.dark;
+    if (typeof saved.dark === 'boolean') setMode(saved.dark);
   } catch {
     /* ignore */
   }
