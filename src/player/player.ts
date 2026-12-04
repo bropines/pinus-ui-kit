@@ -54,6 +54,11 @@ export interface VideoPlayerOptions {
    * global players on a page, only the one used last answers.
    */
   keyboard?: 'focused' | 'global' | false;
+  /**
+   * With keyboard: 'global', which keys work from outside the player. 'safe' (default): all but the arrows,
+   * Home and End, which stay the page's (scrolling, galleries, next post). 'all': those too.
+   */
+  globalKeys?: 'safe' | 'all';
   /** Pause the page's other kit players when this one starts (default true). */
   autopause?: boolean;
   /** Start with the remaining time instead of the elapsed (a click on the time switches). */
@@ -119,6 +124,8 @@ const ALL_CONTROLS: PlayerControl[] = ['play', 'volume', 'time', 'speed', 'loop'
 const livePlayers = new Set<HTMLVideoElement>();
 let lastUsed: HTMLVideoElement | null = null;
 let sessionOwner: HTMLVideoElement | null = null;
+// Keys that belong to the page when pressed outside the player
+const PAGE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void;
@@ -677,6 +684,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     lastUsed = video;
     if (options.autopause !== false) for (const other of livePlayers) if (other !== video && !other.paused) other.pause();
     claimMediaSession();
+    setPlaybackState('playing');
     syncPlay();
   });
   on('ratechange', () => updatePositionState());
@@ -714,6 +722,15 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     }
     updatePositionState();
   }
+  // The lock screen's play/pause button follows this, not the media element
+  function setPlaybackState(state: MediaSessionPlaybackState): void {
+    if (!mediaSession || sessionOwner !== video) return;
+    try {
+      mediaSession.playbackState = state;
+    } catch {
+      // read-only in an old browser
+    }
+  }
   function updatePositionState(): void {
     if (!mediaSession || sessionOwner !== video) return;
     const range = seekWindow(video);
@@ -735,6 +752,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     }
     try {
       mediaSession.metadata = null;
+      mediaSession.playbackState = 'none';
     } catch {
       // ignore
     }
@@ -769,9 +787,11 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     cleanup.push(() => video.removeEventListener('webkitplaybacktargetavailabilitychanged', onTargets));
   }
   on('pause', () => {
+    setPlaybackState('paused');
     syncPlay();
     savePosition(true);
   });
+  on('playing', () => setPlaybackState('playing'));
   on('timeupdate', () => {
     if (!dragging) syncTime();
     savePosition(false);
@@ -899,12 +919,14 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || typing(event)) return;
     const inside = event.composedPath().includes(box);
     if (options.keyboard !== 'global' && !inside) return;
-    // Global keys: the player used last, else the first one on the page that is still there
-    if (!inside && options.keyboard === 'global') {
+    const key = event.key;
+    // Global keys from outside the player: the player used last, else the first one still on the page.
+    // Arrows, Home and End stay the page's there (scrolling, its gallery, next post) unless globalKeys: 'all'.
+    if (!inside) {
+      if (options.globalKeys !== 'all' && PAGE_KEYS.has(key)) return;
       const owner = lastUsed && livePlayers.has(lastUsed) && lastUsed.isConnected ? lastUsed : [...livePlayers].find((v) => v.isConnected);
       if (owner !== video) return;
     }
-    const key = event.key;
     const step = prefs.seekStep;
     let handled = true;
     if (key === ' ' || key === 'k' || key === 'K') {
@@ -938,9 +960,17 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     bumpIdle();
   };
   if (options.keyboard !== false) {
-    const target: EventTarget = options.keyboard === 'global' ? window : box;
-    target.addEventListener('keydown', onKey as EventListener);
-    cleanup.push(() => target.removeEventListener('keydown', onKey as EventListener));
+    // Keys pressed in the player are taken on the box, before the page's own document listeners see them
+    // (a site that opens the next post on ArrowRight). Global mode adds a window listener for the rest.
+    box.addEventListener('keydown', onKey);
+    cleanup.push(() => box.removeEventListener('keydown', onKey));
+    if (options.keyboard === 'global') {
+      const onPageKey = (event: KeyboardEvent) => {
+        if (!event.composedPath().includes(box)) onKey(event);
+      };
+      window.addEventListener('keydown', onPageKey);
+      cleanup.push(() => window.removeEventListener('keydown', onPageKey));
+    }
   }
 
   // ---- gestures ----

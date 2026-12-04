@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.4.0
+npm i -D github:bropines/pinus-ui-kit#v0.4.1
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -246,7 +246,7 @@ container.append(player.element);
   - `<` `>`: speed;
   - `0`–`9`: jump to 0–90%; Home and End.
   
-  Keys typed into fields are left alone.
+  Keys typed into fields are left alone. Keys pressed in the player are taken on the player itself, before the page's own key handlers see them. With `keyboard: 'global'`, keys pressed elsewhere on the page work too, except the arrows, Home and End, which stay the page's (scrolling, galleries, next post); `globalKeys: 'all'` takes those as well.
 - **Gestures (`playerGestures`):**
   - Middle: tap to play or pause (an icon flashes), double tap for fullscreen.
   - Sides: tap to show or hide the controls, double tap to seek. Further taps keep seeking: +10, +20, +30.

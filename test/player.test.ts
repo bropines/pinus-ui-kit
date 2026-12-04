@@ -223,6 +223,53 @@ describe('videoPlayer against Plyr', () => {
     expect(a.video.loop).toBe(false);
   });
 
+  it('with global keys, a key pressed in the player is taken before the page sees it', () => {
+    const p = make({ keyboard: 'global' });
+    let pageSaw: boolean | null = null;
+    const page = (e: KeyboardEvent) => (pageSaw = e.defaultPrevented);
+    document.addEventListener('keydown', page);
+    p.box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    document.removeEventListener('keydown', page);
+    // Handled on the box: stopped before the document (a site opening the next post never hears it)
+    expect(pageSaw).toBe(null);
+  });
+
+  it('with global keys, arrows pressed outside the player stay the page\'s', () => {
+    const p = make({ keyboard: 'global' });
+    p.box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(arrow);
+    expect(arrow.defaultPrevented).toBe(false);
+    const loop = new KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(loop);
+    expect(loop.defaultPrevented).toBe(true);
+    expect(p.video.loop).toBe(true);
+    const all = make({ keyboard: 'global', globalKeys: 'all' });
+    all.box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const again = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(true);
+  });
+
+  it('keeps the system media session\'s playback state in step', () => {
+    const session = { metadata: null as unknown, playbackState: 'none', setActionHandler: vi.fn(), setPositionState: vi.fn() };
+    const had = Object.getOwnPropertyDescriptor(navigator, 'mediaSession');
+    Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: session });
+    try {
+      const p = make();
+      p.video.dispatchEvent(new Event('play'));
+      expect(session.playbackState).toBe('playing');
+      expect(session.setActionHandler).toHaveBeenCalledWith('play', expect.any(Function));
+      p.video.dispatchEvent(new Event('pause'));
+      expect(session.playbackState).toBe('paused');
+      p.destroy();
+      expect(session.playbackState).toBe('none');
+    } finally {
+      if (had) Object.defineProperty(navigator, 'mediaSession', had);
+      else delete (navigator as unknown as Record<string, unknown>)['mediaSession'];
+    }
+  });
+
   it('fills the window itself where the Fullscreen API is missing, and Escape leaves', () => {
     const p = make();
     Object.defineProperty(p.box, 'requestFullscreen', { configurable: true, value: undefined });
