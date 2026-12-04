@@ -6,10 +6,13 @@ import { tabsStyles } from './tabs.styles';
 import { motionTokenStyles } from '../motion/tokens.styles';
 import { tabsMotionStyles } from '../motion/tabs.styles';
 import { pillTracker } from '../motion/pill';
+import { kitIcon, type IconName } from '../core/icons';
+import { switchLookStyles, type SwitchLook } from './switchLooks.styles';
 
 export interface TabItem {
   value: string;
   label: string;
+  icon?: IconName;
   /** Panel content; a function is called once, the first time the tab opens. */
   content: Content;
   disabled?: boolean;
@@ -19,18 +22,20 @@ export interface TabsOptions {
   items: TabItem[];
   value?: string;
   ariaLabel?: string;
+  /** The look of the tab row: 'pill' (default), 'accent', 'soft', 'outline' or 'underline'. */
+  variant?: SwitchLook;
   className?: string;
   onChange?: (value: string) => void;
 }
 
 /** WAI-ARIA tabs: roving tabindex, arrows/Home/End move and activate. */
 export function tabs(options: TabsOptions): HTMLDivElement {
-  useStyles(tabsStyles, motionTokenStyles, tabsMotionStyles);
+  useStyles(tabsStyles, motionTokenStyles, tabsMotionStyles, switchLookStyles);
   const base = uid(`${P}-ui-tabs`);
   const list = el('div', { className: `${P}-ui-tabs__list` });
   list.setAttribute('role', 'tablist');
   if (options.ariaLabel) list.setAttribute('aria-label', options.ariaLabel);
-  const root = el('div', { className: cx(`${P}-ui-tabs`, options.className) }, [list]);
+  const root = el('div', { className: cx(`${P}-ui-tabs`, options.variant && options.variant !== 'pill' && `${P}-ui-tabs--${options.variant}`, options.className) }, [list]);
 
   const entries = options.items.map((item, i) => {
     const tab = el('button', {
@@ -40,6 +45,7 @@ export function tabs(options: TabsOptions): HTMLDivElement {
       textContent: item.label,
       disabled: !!item.disabled,
     });
+    if (item.icon) tab.prepend(kitIcon(item.icon));
     const panel = el('div', { id: `${base}-panel-${i}`, className: `${P}-ui-tabs__panel`, tabIndex: 0 });
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-controls', panel.id);

@@ -36,6 +36,12 @@ import {
   odometer,
   setOdometer,
   segmented,
+  sideNav,
+  sideTabs,
+  svgEl,
+  type SideNavNode,
+  type SideNavLook,
+  type SwitchLook,
   setButtonSuccess,
   setKitMotion,
   playerSettings,
@@ -87,9 +93,40 @@ const STRINGS = {
 let lang: Lang = 'en';
 const t = (key: keyof (typeof STRINGS)['en']) => () => STRINGS[lang][key];
 
+// The demo's own icons (Lucide shapes, ISC), the way a project plugs in its registry
+type IconShape = readonly ['path' | 'rect' | 'circle', Record<string, string | number>];
+const ip = (d: string): IconShape => ['path', { d }];
+const box = (x: number, y: number, w: number, h: number, rx = 2): IconShape => ['rect', { x, y, width: w, height: h, rx }];
+const DEMO_ICONS: Record<string, readonly IconShape[]> = {
+  house: [ip('M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8'), ip('M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z')],
+  bell: [ip('M10.268 21a2 2 0 0 0 3.464 0'), ip('M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326')],
+  layers: [ip('M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z'), ip('m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65'), ip('m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65')],
+  sliders: [ip('M21 4h-7'), ip('M10 4H3'), ip('M21 12h-9'), ip('M8 12H3'), ip('M21 20h-5'), ip('M12 20H3'), ip('M14 2v4'), ip('M8 10v4'), ip('M16 18v4')],
+  droplet: [ip('M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z')],
+  file: [ip('M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'), ip('M14 2v4a2 2 0 0 0 2 2h4')],
+  'external-link': [ip('M15 3h6v6'), ip('M10 14 21 3'), ip('M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6')],
+  type: [ip('M4 7V4h16v3'), ip('M9 20h6'), ip('M12 4v16')],
+  square: [box(3, 3, 18, 18)],
+  toggle: [box(2, 6, 20, 12, 6), ['circle', { cx: 8, cy: 12, r: 2 }]],
+  sparkles: [ip('M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'), ip('M20 3v4'), ip('M22 5h-4')],
+  list: [ip('M3 12h.01'), ip('M3 18h.01'), ip('M3 6h.01'), ip('M8 12h13'), ip('M8 18h13'), ip('M8 6h13')],
+  grid: [box(3, 3, 7, 7, 1), box(14, 3, 7, 7, 1), box(14, 14, 7, 7, 1), box(3, 14, 7, 7, 1)],
+  columns: [box(3, 3, 18, 18), ip('M12 3v18')],
+  film: [box(3, 3, 18, 18), ip('M7 3v18'), ip('M3 7.5h4'), ip('M3 12h18'), ip('M3 16.5h4'), ip('M17 3v18'), ip('M17 7.5h4'), ip('M17 16.5h4')],
+  play: [ip('M6 3l14 9-14 9V3z')],
+};
+function demoIcon(name: string, className: string): SVGElement | null {
+  const shapes = DEMO_ICONS[name];
+  if (!shapes) return null;
+  const node = svgEl('svg', { class: className, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+  for (const [tag, attrs] of shapes) node.appendChild(svgEl(tag, attrs));
+  return node;
+}
+
 configureKit({
   prefix: 'uik',
   strings: { close: t('close'), search: t('search'), noResults: t('noResults') },
+  icons: demoIcon,
 });
 
 // ---- state ---------------------------------------------------------------------------------------
@@ -155,6 +192,20 @@ body { margin: 0; }
 .demo-pm { display: flex; align-items: flex-start; gap: 2px; }
 .demo-skel { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .demo-skel .uik-ui-skeleton { display: block; }
+.demo-tabs { height: 100vh; height: 100dvh; }
+.demo-tabs > .uik-ui-sidetabs__body > .uik-ui-sidetabs__panels { padding: 24px 28px 64px; }
+.demo-tabs .uik-ui-sidetabs__panel { max-width: 1120px; }
+.demo-brand { display: flex; flex-direction: column; gap: 2px; padding: 2px 10px 6px; }
+.demo-brand b { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.demo-brand .demo-muted { font-size: 11px; }
+.demo-lead { margin: -6px 0 16px; color: var(--uik-muted-foreground); font-size: 14px; max-width: 680px; }
+.demo-looks { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 12px 16px; justify-items: start; }
+.demo-navs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.demo-nav-box { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--uik-border); border-radius: calc(var(--uik-radius) + 4px); background: var(--uik-card); }
+.demo-nav-rail { align-self: flex-start; }
+.demo-dialog-tabs { height: min(460px, 62vh); overflow: hidden; border: 1px solid var(--uik-border); border-radius: var(--uik-radius); }
+.demo-dialog-tabs > .uik-ui-sidetabs { height: 100%; }
+@media (max-width: 640px) { .demo-tabs > .uik-ui-sidetabs__body > .uik-ui-sidetabs__panels { padding: 12px 12px 48px; } }
 `
 );
 
@@ -593,7 +644,9 @@ playerGestures(host, { media: () => video, togglePlay, toggleFullscreen })`);
   return node;
 }
 
-function components(): HTMLElement[] {
+type Page = () => HTMLElement | HTMLElement[];
+
+function components(): Record<string, Page> {
   const loadingBtn = button({ label: 'Save', icon: 'check' });
   loadingBtn.addEventListener('click', () => {
     setButtonLoading(loadingBtn, true);
@@ -630,8 +683,8 @@ function components(): HTMLElement[] {
   const bottom = sheet({ title: 'Bottom sheet', side: 'bottom', description: 'Closes on a click on the backdrop (not pointerdown), never on resize. Rides above the on-screen keyboard.', content: () => [input({ placeholder: 'Tap here on a phone' })] });
   const right = sheet({ title: 'Side sheet', side: 'right', content: () => [el('p', { className: 'demo-muted', textContent: 'Slides in from the edge.' })] });
 
-  return [
-    block('Buttons', [
+  return {
+    buttons: () => block('Buttons', [
       row(button({ label: 'Default' }), button({ label: 'Secondary', variant: 'secondary' }), button({ label: 'Outline', variant: 'outline' }), button({ label: 'Ghost', variant: 'ghost' })),
       row(button({ label: 'Destructive', variant: 'destructive' }), button({ label: 'Link', variant: 'link' }), button({ label: 'Docs', href: 'https://github.com/bropines/pinus-ui-kit', target: '_blank', variant: 'outline', iconRight: 'chevron-down' })),
       row(button({ label: 'Small', size: 'sm' }), button({ label: 'Large', size: 'lg' }), button({ icon: 'search', size: 'icon', ariaLabel: 'Search' }), loadingBtn),
@@ -639,7 +692,7 @@ function components(): HTMLElement[] {
 button({ label: 'Docs', href: url, target: '_blank', variant: 'outline' })
 button({ icon: 'search', size: 'icon', ariaLabel: 'Search' })
 setButtonLoading(btn, true)`),
-    (() => {
+    motion: () => {
       const odo = odometer(1234);
       return block('Motion', [
         row(el('span', { className: 'demo-muted', textContent: 'Motion' }), segmented({ ariaLabel: 'Motion', options: ['full', 'subtle', 'off'], value: 'full', onChange: (v) => setKitMotion(v as 'full' | 'subtle' | 'off') })),
@@ -653,8 +706,8 @@ holdButton({ label: 'Hold to delete', variant: 'destructive', onConfirm })
 numberStepper({ value: 1, min: 0, max: 10, ariaLabel: 'Copies' })
 setOdometer(odometer(1234), 5678)
 setKitMotion('subtle')                         // 'full' | 'subtle' | 'off'`);
-    })(),
-    block('Inputs', [
+    },
+    inputs: () => block('Inputs', [
       emailField,
       field({ label: 'Notes', control: textarea({ placeholder: 'Several lines…', rows: 2 }) }),
       field({ label: 'Native select', control: select({ value: 'b', options: [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }, { value: 'c', label: 'Gamma' }] }) }),
@@ -662,7 +715,7 @@ setKitMotion('subtle')                         // 'full' | 'subtle' | 'off'`);
     ], `field({ label: 'Email', control: input({ type: 'email' }), required: true })
 setFieldError(fieldNode, 'Needs an @')
 combobox({ ariaLabel: 'Language', value: 'ja', options: langs.map(c => ({ value: c, label, hint: native, keywords: c })) })`),
-    block('Toggles and ranges', [
+    toggles: () => block('Toggles and ranges', [
       field({ label: 'Checkbox', control: checkbox({ checked: true }), orientation: 'horizontal' }),
       field({ label: 'Switch', description: 'role="switch", setSwitch / isSwitchOn', control: switchControl({ checked: true }), orientation: 'horizontal' }),
       field({ label: 'Slider', control: slider({ value: 40, showValue: (v) => `${v}%` }) }),
@@ -670,7 +723,7 @@ combobox({ ariaLabel: 'Language', value: 'ja', options: langs.map(c => ({ value:
     ], `switchControl({ checked: true, onChange: (on) => save(on) })
 slider({ value: 40, showValue: (v) => \`\${v}%\` })
 setProgress(bar, 62)   // null: indeterminate`),
-    block('Overlays', [
+    overlays: () => block('Overlays', [
       row(button({ label: 'Dialog', onClick: () => dlg.open() }), button({ label: 'Bottom sheet', variant: 'secondary', onClick: () => bottom.open() }), button({ label: 'Side sheet', variant: 'secondary', onClick: () => right.open() })),
       row(popTrigger, tipBtn),
       row(
@@ -690,7 +743,7 @@ sheet({ title, side: 'bottom' }).open()
 popover({ trigger, content: () => nodes })
 tooltip(target, { text: 'Hint' })
 const t = toast({ title: 'Working…', variant: 'loading' }); t.update({ title: 'Done', variant: 'success' })`),
-    block('Display', [
+    display: () => block('Display', [
       row(badge({ text: 'Default' }), badge({ text: 'Secondary', variant: 'secondary' }), badge({ text: 'Outline', variant: 'outline' }), badge({ text: 'OK', variant: 'success', icon: 'check' }), badge({ text: 'Warn', variant: 'warning' }), badge({ text: 'Error', variant: 'destructive' })),
       row(el('span', { className: 'demo-muted', textContent: 'Search' }), kbd(['Ctrl', 'K']), kbd('Esc')),
       separator(),
@@ -703,10 +756,7 @@ const t = toast({ title: 'Working…', variant: 'loading' }); t.update({ title: 
 kbd(['Ctrl', 'K'])
 tabs({ items: [{ value: 'a', label: 'Account', content: () => nodes }] })
 scrollArea({ maxHeight: '96px', children })`),
-    themePreviewBlock(),
-    viewerBlock(),
-    playerBlock(),
-    block('Loading and empty', [
+    loading: () => block('Loading and empty', [
       slot,
       reload,
       emptyState({ title: 'No downloads yet', description: 'Files you save show up here.', icon: 'info', action: button({ label: 'Browse', size: 'sm', variant: 'outline' }) }),
@@ -714,10 +764,10 @@ scrollArea({ maxHeight: '96px', children })`),
 swapIn(placeholder, realBlock)   // eases the height, no jump
 collapseAway(placeholder)
 emptyState({ title, description, icon: 'info', action })`),
-  ];
+  };
 }
 
-function settingsSection(): HTMLElement {
+function settingsSection(): { settings: HTMLElement; themes: HTMLElement } {
   const form = el('div');
   redrawable(form, settingsForm);
   const langTiles = optionTiles<Lang>({
@@ -755,9 +805,8 @@ function settingsSection(): HTMLElement {
   };
   drawThemes();
   refreshers.push(drawThemes);
-  return el('div', { className: 'uik-ui-stack' }, [
-    el('div', { className: 'demo-section-title', textContent: 'Settings pattern' }),
-    el('div', { className: 'demo-split' }, [
+  return {
+    settings: el('div', { className: 'demo-split' }, [
       block('Settings: tiles, examples, picker, combobox', [settingRow({ label: 'Page language (redraws, keeps typed values)', control: langTiles, stacked: true }), form], `optionSetting({
   label: () => t('corner'), value, onChange,
   options: [{ value: 'br', label: 'Bottom right',
@@ -766,29 +815,197 @@ function settingsSection(): HTMLElement {
 })
 colorPicker({ value, ariaLabel, swatches: Object.values(ACCENTS), onInput, onChange })
 redrawable(container, build)   // localeChanged() redraws, typed values survive`),
-      el('div', { className: 'uik-ui-stack' }, [
-        card({ content: [live.element] }),
-        block('Same components in four themes', [themesRow], `kitScope(nodes, { theme: 'light' })
+      card({ content: [live.element] }),
+    ]),
+    themes: block('Same components in four themes', [themesRow], `kitScope(nodes, { theme: 'light' })
 applyPalette(scopeOrHost, PRESETS.find(p => p.id === 'nord'))
 applyAccent(node, '#22c55e')
 setKitTheme('light'); setKitAccent('green')   // data-theme / data-accent on the host`),
-      ]),
-    ]),
-  ]);
+  };
 }
+
+// ---- switchers and navigation: the looks, the side nav and side tabs ----------------------------------
+
+const LOOKS: SwitchLook[] = ['pill', 'accent', 'soft', 'outline', 'underline'];
+
+function switchersPage(): HTMLElement[] {
+  const looks = el('div', { className: 'demo-looks' }, LOOKS.flatMap((variant) => [
+    el('span', { className: 'demo-muted', textContent: variant }),
+    segmented({ ariaLabel: `Range, ${variant}`, variant, options: ['Day', 'Week', 'Month', 'Year'], value: 'Week' }),
+  ]));
+  const icons = row(
+    segmented({ ariaLabel: 'View', variant: 'accent', options: [{ value: 'list', icon: 'list', ariaLabel: 'List' }, { value: 'grid', icon: 'grid', ariaLabel: 'Grid' }, { value: 'cols', icon: 'columns', ariaLabel: 'Columns' }], value: 'grid' }),
+    segmented({ ariaLabel: 'Mode', variant: 'soft', size: 'sm', options: [{ value: 'off', label: 'Off' }, { value: 'ask', label: 'On request' }, { value: 'auto', label: 'Automatic', icon: 'sparkles' }], value: 'ask' }),
+  );
+  const full = segmented({ ariaLabel: 'On this site', variant: 'outline', fullWidth: true, options: ['Off', 'On request', 'Automatic'], value: 'On request' });
+  const vertical = row(
+    segmented({ ariaLabel: 'Sort', orientation: 'vertical', options: [{ value: 'new', label: 'Newest', icon: 'bell' }, { value: 'top', label: 'Top rated', icon: 'layers' }, { value: 'old', label: 'Oldest', icon: 'film' }], value: 'top' }),
+    segmented({ ariaLabel: 'Align', orientation: 'vertical', variant: 'accent', options: ['Left', 'Center', 'Right'], value: 'Center' }),
+    segmented({ ariaLabel: 'Pane', orientation: 'vertical', variant: 'soft', options: ['Inbox', 'Drafts', 'Sent', 'Archive'], value: 'Inbox' }),
+  );
+  const panel = (label: string) => el('p', { className: 'demo-muted', textContent: `${label}: the panel fades in when its tab opens.` });
+  const tabRows = el('div', { className: 'uik-ui-stack' }, (['pill', 'underline', 'soft', 'accent'] as SwitchLook[]).map((variant) => tabs({
+    variant,
+    ariaLabel: `Tabs, ${variant}`,
+    items: [
+      { value: 'a', label: 'Overview', icon: 'house', content: panel('Overview') },
+      { value: 'b', label: 'Files', icon: 'file', content: panel('Files') },
+      { value: 'c', label: 'Alerts', icon: 'bell', content: panel('Alerts') },
+    ],
+  })));
+  return [
+    block('Segmented: five looks', [looks], `segmented({ ariaLabel: 'Range', options: ['Day', 'Week', 'Month'], variant: 'underline', onChange })
+// variant: 'pill' (default) | 'accent' | 'soft' | 'outline' | 'underline'
+// the pill springs to the choice and squashes on the way; motion 'off' turns it off`),
+    block('Icons, sizes, full width', [icons, full], `segmented({ ariaLabel: 'View', variant: 'accent',
+  options: [{ value: 'list', icon: 'list', ariaLabel: 'List' }, …] })
+segmented({ options, fullWidth: true, variant: 'outline' })   // shares the width: three modes of one setting`),
+    block('Vertical', [vertical], `segmented({ ariaLabel: 'Sort', orientation: 'vertical', options })   // ↑ ↓ move and choose`),
+    block('Tabs: the same looks', [tabRows], `tabs({ variant: 'underline', items: [{ value: 'a', label: 'Overview', icon: 'house', content: () => nodes }] })`),
+  ];
+}
+
+function navTree(): SideNavNode[] {
+  return [
+    { type: 'group', label: 'Workspace', items: [
+      { value: 'home', label: 'Home', icon: 'house' },
+      { value: 'inbox', label: 'Inbox', icon: 'bell', badge: 4 },
+      { value: 'library', label: 'Library', icon: 'layers', open: true, children: [
+        { value: 'images', label: 'Images' },
+        { value: 'videos', label: 'Videos', badge: 'new' },
+        { label: 'Archive', children: [{ value: '2025', label: '2025' }, { value: '2024', label: '2024' }] },
+      ] },
+    ] },
+    { type: 'group', label: 'Settings', items: [
+      { value: 'general', label: 'General', icon: 'sliders' },
+      { value: 'look', label: 'Appearance', icon: 'droplet' },
+      { value: 'off', label: 'Billing', icon: 'file', disabled: true },
+    ] },
+    { type: 'separator' },
+    { label: 'Open the docs', icon: 'external-link', action: () => toast({ title: 'An action item', description: 'It runs and leaves the current item alone.' }) },
+  ];
+}
+
+function navigationPage(): HTMLElement[] {
+  const variants: SideNavLook[] = ['pill', 'soft', 'accent', 'line'];
+  const navs = el('div', { className: 'demo-navs' }, variants.map((variant) =>
+    el('div', { className: 'demo-nav-box' }, [
+      el('div', { className: 'demo-theme__name', textContent: variant }),
+      sideNav({ ariaLabel: `Navigation, ${variant}`, variant, value: 'images', items: navTree() }).element,
+    ])
+  ));
+  const rail = sideNav({ ariaLabel: 'Rail', variant: 'soft', collapsed: true, value: 'inbox', items: navTree() });
+  const railToggle = switchControl({ checked: true, ariaLabel: 'Icons only', onChange: (on) => rail.setCollapsed(on) });
+  let count = 4;
+  const bump = button({ label: 'New message', size: 'sm', variant: 'outline', onClick: () => rail.setBadge('inbox', ++count) });
+  const settingsDialog = button({
+    label: 'Open settings in a dialog',
+    onClick: () => {
+      const d = dialog({
+        title: 'Settings',
+        description: 'Side tabs inside a dialog: make the window narrow and the nav folds behind a menu.',
+        size: 'xl',
+        content: () => [el('div', { className: 'demo-dialog-tabs' }, [sideTabs({ ariaLabel: 'Settings', titles: true, variant: 'pill', items: settingsTree() }).element])],
+      });
+      d.open();
+    },
+  });
+  return [
+    block('Side nav: four looks', [navs], `sideNav({ ariaLabel: 'Navigation', variant: 'line', value: 'images', onChange,
+  items: [
+    { type: 'group', label: 'Workspace', items: [
+      { value: 'home', label: 'Home', icon: 'house' },
+      { value: 'inbox', label: 'Inbox', icon: 'bell', badge: 4 },
+      { value: 'library', label: 'Library', icon: 'layers', children: [ …a tree… ] },
+    ] },
+    { type: 'separator' },
+    { label: 'Open the docs', icon: 'external-link', action: () => open(url) },   // a button, not a place
+  ] })
+// ↑ ↓ walk, → opens and enters, ← closes and climbs, Home / End`),
+    block('Icon rail and badges', [row(el('div', { className: 'demo-nav-box demo-nav-rail' }, [rail.element]), el('div', { className: 'uik-ui-stack' }, [field({ label: 'Icons only', control: railToggle, orientation: 'horizontal' }), bump]))], `const nav = sideNav({ items, collapsed: true })   // labels become tooltips; a branch picks its first place
+nav.setCollapsed(false)
+nav.setBadge('inbox', 5)`),
+    block('Side tabs', [el('p', { className: 'demo-muted', textContent: 'This whole page is side tabs. Here they are again in a dialog, the way a settings window uses them.' }), settingsDialog], `sideTabs({ ariaLabel: 'Settings', titles: true, collapsible: true,
+  items: [{ value: 'general', label: 'General', icon: 'sliders', content: () => nodes }, …] })
+// panels draw on first open; under 600px of width the nav folds behind a menu button`),
+  ];
+}
+
+function settingsTree(): SideNavNode[] {
+  const fake = (text: string): Child[] => [el('div', { className: 'uik-ui-stack' }, [
+    field({ label: 'Enabled', control: switchControl({ checked: true }), orientation: 'horizontal' }),
+    field({ label: 'On this site', control: segmented({ ariaLabel: 'On this site', fullWidth: true, options: ['Off', 'On request', 'Automatic'], value: 'On request' }) }),
+    el('p', { className: 'demo-muted', textContent: text }),
+  ])];
+  return [
+    { value: 'general', label: 'General', icon: 'sliders', content: () => fake('The general settings.') },
+    { value: 'translate', label: 'Translation', icon: 'type', content: () => fake('Languages and engines.') },
+    { label: 'Appearance', icon: 'droplet', open: true, children: [
+      { value: 'theme', label: 'Theme', content: () => fake('Colours and corners.') },
+      { value: 'buttons', label: 'Buttons', content: () => fake('Where the buttons sit.') },
+    ] },
+    { value: 'sites', label: 'Sites', icon: 'layers', badge: 12, content: () => fake('Per-site choices.') },
+    { type: 'separator' },
+    { value: 'about', label: 'About', icon: 'info', content: () => fake('Version and links.') },
+  ];
+}
+
+// ---- the page: side tabs over every section --------------------------------------------------------
 
 function start(): void {
   ensureKit();
   scope = kitScope([], { className: 'demo' });
   document.body.append(scope);
-  const wrap = el('div', { className: 'demo-wrap' });
-  scope.append(wrap);
-  const header = el('header', { className: 'demo-head' });
+  const pages = components();
+  const sections = settingsSection();
+  const page = (lead: string, content: () => HTMLElement | HTMLElement[]) => () => {
+    const nodes = content();
+    return [el('p', { className: 'demo-lead', textContent: lead }), el('div', { className: 'demo-grid' }, Array.isArray(nodes) ? nodes : [nodes])];
+  };
+  const header = el('div', { className: 'demo-brand' });
   redrawable(header, () => [
-    el('div', {}, [el('h1', { textContent: STRINGS[lang].title }), el('p', { textContent: STRINGS[lang].lead })]),
-    row(badge({ text: 'prefix: uik', variant: 'outline' }), badge({ text: 'CSP: style-src self', variant: 'secondary' })),
+    el('b', { textContent: STRINGS[lang].title }),
+    el('span', { className: 'demo-muted', textContent: 'CSP: style-src self · prefix uik' }),
   ]);
-  wrap.append(header, settingsSection(), el('div', { className: 'demo-section-title', textContent: 'Components' }), el('div', { className: 'demo-grid' }, components()));
+  const items: SideNavNode[] = [
+    { type: 'group', label: 'Start', items: [
+      { value: 'settings', label: 'Settings pattern', icon: 'sliders', content: () => [el('p', { className: 'demo-lead', textContent: STRINGS[lang].lead }), sections.settings] },
+      { value: 'themes', label: 'Themes', icon: 'droplet', content: page('The same components in four themes, painted per scope.', () => sections.themes) },
+      { value: 'previews', label: 'Theme previews', icon: 'eye', content: page('A mini page per theme, and hold the eye to see the real page in it.', themePreviewBlock) },
+    ] },
+    { type: 'group', label: 'Components', items: [
+      { value: 'buttons', label: 'Buttons', icon: 'square', content: page('Variants, sizes, loading and success.', () => pages['buttons']?.() ?? []) },
+      { value: 'switchers', label: 'Switchers', icon: 'toggle', badge: 'new', content: page('Segmented controls and tabs: one pill that springs to the choice, in five looks.', switchersPage) },
+      { value: 'navigation', label: 'Navigation', icon: 'panel-left', badge: 'new', content: page('A side nav with buttons, groups and a tree, an icon rail, and side tabs.', navigationPage) },
+      { value: 'motion', label: 'Motion', icon: 'sparkles', content: page('Springy micro-interactions; setKitMotion turns them down or off.', () => pages['motion']?.() ?? []) },
+      { label: 'Forms', icon: 'type', open: true, children: [
+        { value: 'inputs', label: 'Inputs', content: page('Fields, errors, selects and a searchable combobox.', () => pages['inputs']?.() ?? []) },
+        { value: 'toggles', label: 'Toggles and ranges', content: page('Checkbox, switch, slider and progress.', () => pages['toggles']?.() ?? []) },
+      ] },
+      { value: 'overlays', label: 'Overlays', icon: 'layers', content: page('Dialogs, sheets, popovers, tooltips and toasts, in the kit shadow root.', () => pages['overlays']?.() ?? []) },
+      { value: 'display', label: 'Display', icon: 'list', content: page('Badges, keys, tabs and a scroll area.', () => pages['display']?.() ?? []) },
+      { value: 'loading', label: 'Loading and empty', icon: 'loader-circle', content: page('Skeletons that ease into content, and an empty state.', () => pages['loading']?.() ?? []) },
+    ] },
+    { type: 'group', label: 'Media', items: [
+      { value: 'viewer', label: 'Image viewer', icon: 'image', content: page('Zoom, pan, swipe and a filmstrip.', viewerBlock) },
+      { value: 'player', label: 'Video player', icon: 'film', content: page('The kit player: keys, gestures, captions, quality and casting.', playerBlock) },
+    ] },
+    { type: 'separator' },
+    { label: 'Streams test page', icon: 'play', action: () => location.assign('./streams.html') },
+    { label: 'GitHub', icon: 'external-link', action: () => window.open('https://github.com/bropines/pinus-ui-kit', '_blank', 'noopener') },
+  ];
+  const fromHash = location.hash.slice(1);
+  const layout = sideTabs({
+    ariaLabel: 'Sections',
+    items,
+    titles: true,
+    collapsible: true,
+    header,
+    ...(fromHash ? { value: fromHash } : {}),
+    onChange: (value) => history.replaceState(null, '', `#${value}`),
+  });
+  layout.element.classList.add('demo-tabs');
+  scope.append(layout.element);
   applyTheme();
 }
 

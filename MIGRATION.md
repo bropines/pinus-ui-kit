@@ -3,14 +3,22 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.6.1
+npm i -D github:bropines/pinus-ui-kit#v0.7.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
 
+## Changes in 0.7.0 (every project)
+
+- **New:** `sideNav` and `sideTabs`, `variant` on `segmented` and `tabs`, `segmented({ orientation: 'vertical' })`, and `icon` on tab items. Without the new options the markup is unchanged, so Kemono's class names stay the same.
+- **The sliding pill moves by the `translate` property, not `transform`.** Its box is now measured up the offsetParent chain, so nested items work.
+  If your own CSS moved or restyled the pill with `transform` on `.P-ui-seg[data-pill]::before` or `.P-ui-tabs__list[data-pill]::before`, use `translate` instead.
+- The pill squashes once on each move. `setKitMotion('off')` and the OS "reduce motion" setting turn the squash off.
+- New strings: `expand`, `collapse` and `sections` (side tabs). Pass them in `configureKit({ strings })` if you translate the kit.
+
 ## The rename (0.3.0)
 
-The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.6.1` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
+The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.7.0` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
 
 ## kemono-download-button (prefix `kdl`)
 
@@ -100,6 +108,7 @@ configureKit({
   To keep your colours, pass `toneClass: (tone) => 'lt-schem--' + tone`.
 - **Live preview:** `previewSlot({ render: (frame) => { void drawPreview(frame); } })`. Returning nothing leaves the frame to your async renderer. Call `refresh()` on input (it is coalesced, or set `debounce: 150`).
 - **Locale switch:** build the settings panel with `redrawable(panel, build)` and call `localeChanged()`. Give controls a `key` (or `name`) so unsaved values survive.
+- **Settings panel (0.7.0):** the panel's own sidebar and panes can become `sideTabs({ items, titles: true })`. It brings the sliding pill, groups, a tree for sub-pages, an icon rail, and a menu button on narrow screens. Search can stay in `header`. The per-site mode is `segmented({ fullWidth: true })`.
 - **Theme:** `--lt-*` tokens. To map your existing `--lt-*` names, add CSS through `addKitStyles` or `applyTokens(host, map)`.
 
 ## BetterFanbox (prefix `pfd`)

@@ -20,14 +20,15 @@ export function pillRules(container: string, active: string): Rules {
       zIndex: -1,
       width: 'var(--__P__-pill-w, 0px)',
       height: 'var(--__P__-pill-h, 0px)',
-      transform: 'translate(var(--__P__-pill-x, 0px), var(--__P__-pill-y, 0px))',
+      // The translate property, not transform, so a look's scale squash pivots on the pill itself
+      translate: 'var(--__P__-pill-x, 0px) var(--__P__-pill-y, 0px)',
       borderRadius: 'calc(var(--__P__-radius) - 2px)',
       background: 'var(--__P__-background)',
       boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
       pointerEvents: 'none',
     },
     [`${container}[data-pill="on"]::before`]: {
-      transition: `transform ${M.slow} ${M.spring}, width ${M.slow} ${M.spring}, height ${M.slow} ${M.spring}`,
+      transition: `translate ${M.slow} ${M.spring}, width ${M.slow} ${M.spring}, height ${M.slow} ${M.spring}`,
     },
     [`${container}[data-pill] ${active}`]: { background: 'transparent', boxShadow: 'none' },
   };

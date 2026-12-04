@@ -21,6 +21,11 @@ export interface KitStrings {
   previous: Label;
   next: Label;
   imageFailed: Label;
+  /** The side tabs' rail button. */
+  expand: Label;
+  collapse: Label;
+  /** The side tabs' menu button on a narrow screen. */
+  sections: Label;
 }
 
 /**
@@ -64,6 +69,9 @@ const DEFAULT_STRINGS: KitStrings = {
   previous: 'Previous image',
   next: 'Next image',
   imageFailed: 'The image did not load',
+  expand: 'Show labels',
+  collapse: 'Icons only',
+  sections: 'Sections',
 };
 
 /** The current prefix. A live binding: modules read it when they draw, not when they load. */

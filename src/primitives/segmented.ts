@@ -7,6 +7,7 @@ import { setValueHook } from '../core/valueHooks';
 import { motionTokenStyles } from '../motion/tokens.styles';
 import { pillTracker } from '../motion/pill';
 import { segmentedStyles } from './segmented.styles';
+import { switchLookStyles, type SwitchLook } from './switchLooks.styles';
 
 export interface SegmentedOption {
   value: string;
@@ -25,6 +26,11 @@ export interface SegmentedOptions {
   /** Key for redraw(): the choice survives a locale redraw. */
   key?: string;
   size?: 'sm' | 'default';
+  /** The look: 'pill' (default, a raised pill), 'accent' (filled with the accent), 'soft' (an accent tint),
+   *  'outline' (a frame), 'underline' (a sliding line under the chosen item, like tabs). */
+  variant?: SwitchLook;
+  /** 'vertical' stacks the options; the pill slides up and down. */
+  orientation?: 'horizontal' | 'vertical';
   /** Stretch over the full width, segments sharing it. */
   fullWidth?: boolean;
   disabled?: boolean;
@@ -40,17 +46,20 @@ const selects = new WeakMap<HTMLElement, (value: string) => void>();
  * set it with setSegmentedValue() (no onChange).
  */
 export function segmented(options: SegmentedOptions): HTMLDivElement {
-  useStyles(motionTokenStyles, segmentedStyles);
+  useStyles(motionTokenStyles, segmentedStyles, switchLookStyles);
   const root = el('div', {
     className: cx(
       `${P}-ui-seg`,
       options.size === 'sm' && `${P}-ui-seg--sm`,
       options.fullWidth && `${P}-ui-seg--full`,
+      options.variant && options.variant !== 'pill' && `${P}-ui-seg--${options.variant}`,
+      options.orientation === 'vertical' && `${P}-ui-seg--vertical`,
       options.className
     ),
   });
   root.setAttribute('role', 'radiogroup');
   if (options.ariaLabel) root.setAttribute('aria-label', options.ariaLabel);
+  if (options.orientation === 'vertical') root.setAttribute('aria-orientation', 'vertical');
   if (options.key) root.dataset['key'] = options.key;
 
   const items = options.options.map((raw) => {

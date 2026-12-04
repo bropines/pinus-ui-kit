@@ -79,3 +79,6 @@ export { copyButton, type CopyButtonOptions } from './primitives/copyButton';
 export { holdButton, type HoldButtonOptions } from './primitives/holdButton';
 export { odometer, setOdometer, getOdometerValue, type OdometerOptions } from './primitives/odometer';
 export { numberStepper, getStepperValue, setStepperValue, type NumberStepperOptions } from './primitives/numberStepper';
+export { type SwitchLook } from './primitives/switchLooks.styles';
+export { sideNav, type SideNavOptions, type SideNavHandle, type SideNavNode, type SideNavItem, type SideNavGroup, type SideNavSeparator, type SideNavLook } from './primitives/sideNav';
+export { sideTabs, type SideTabsOptions, type SideTabsHandle } from './primitives/sideTabs';

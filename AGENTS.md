@@ -28,6 +28,7 @@ src/root.ts      the kit's shadow host for overlays (zero-size, fixed; follows f
 src/behaviors/   dismissable layer stack, focus trap, modal + lockPageScroll, position (computePosition), redraw
 src/primitives/  one component per file + its <name>.styles.ts
 src/motion/      motion tokens (M), setKitMotion, exit (closed overlays linger), one *-motion def per component
+src/primitives/  (also) sideNav + sideTabs (side navigation), switchLooks.styles (the looks of every sliding pill)
 src/settings/    tiles, rows, colour picker, swatches, live preview, schematics, page mock + hold-to-peek (theme pickers)
 src/theme/       palettes, colour maths, backdrop
 src/viewer/      zoomCanvas + lightbox (image viewer), viewMath, frames
@@ -60,7 +61,7 @@ test/            vitest + happy-dom
 ## Adding a component
 
 1. Create `src/primitives/<name>.ts` (or the module's folder) and `<name>.styles.ts` with `defineStyles('<id>', <order>, css({...}))`. Call `useStyles(...)` inside the component function, so the CSS loads only when the component is drawn.
-2. **Style order** decides the cascade: tokens 10–19, base 20, primitives 100–360 in steps of 10, settings 400–459 (page-mock 452, peek 454), viewer 460–465, player 470–475. A component's motion def is its order + 5 (`button` 100 → `button-motion` 105). Take the next free slot.
+2. **Style order** decides the cascade: tokens 10–19, base 20, primitives 100–380 in steps of 10 (switch-looks 325, side-nav 370, side-tabs 380), settings 400–459 (page-mock 452, peek 454), viewer 460–465, player 470–475. A component's motion def is its order + 5 (`button` 100 → `button-motion` 105). Take the next free slot.
 3. Export the component and its option and handle types from `src/index.ts`.
 4. Add a demo block in `demo/main.ts` that shows every state.
 5. Document it in README.md: a line in "Components", or its own section if it is a module.
@@ -76,6 +77,15 @@ Options objects take labels as `Label` (a string or a factory, for locale change
 - `setKitMotion('full' | 'subtle' | 'off')` sets `data-motion` on the host. JS-driven motion asks `motionLevel(node)`. The OS "reduce motion" setting always counts as off.
 - Animate only `transform`, `opacity`, `scale` and `filter`; never animate width, height, top or left. One motion def per component, kept apart from the classic def.
 - **Closing overlays linger:** popovers, dialogs and sheets stay in the DOM for about 160 ms with `data-state="closed"` while they animate out (`src/motion/exit.ts`). Code that looks for open overlays must check `data-state`.
+
+## Sliding pills
+
+`motion/pill.ts` (`pillTracker`) measures the chosen item into `--P-pill-x/-y/-w/-h` and the container's `::before` draws the pill (`pillRules`).
+
+- It moves by `translate`, so a look's `scale` squash pivots on the pill itself.
+- The box is summed up the offsetParent chain: an ancestor that animates `translate` becomes the offsetParent in Chrome.
+- A change of item flips `data-pill-move` a/b to restart the squash, and a resize does not.
+- Looks are modifier classes on the container. They live in `switch-looks` (325) for segmented and tabs, and in `side-nav` for the nav. Never add them to the classic `tabs` def.
 
 ## Performance
 

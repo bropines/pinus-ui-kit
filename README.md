@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.6.1
+npm i -D github:bropines/pinus-ui-kit#v0.7.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -96,13 +96,13 @@ The kit's sheet always goes first in `adoptedStyleSheets` (and its `<style>` fal
 `switchControl` / `setSwitch` / `isSwitchOn`, `slider` / `setSliderValue`, `label`, `field` / `setFieldError`, `card` and its parts,
 `badge`, `separator`, `tabs`, `dialog`, `sheet`, `popover`, `tooltip` / `setTooltip`, `toast` / `dismissAllToasts`,
 `progress` / `setProgress`, `scrollArea`, `kbd`, `emptyState`, `skeleton` with `swapIn` / `collapseAway`,
-`setButtonSuccess`, `segmented`, `copyButton`, `holdButton`, `numberStepper`, and `odometer` / `setOdometer`.
+`setButtonSuccess`, `segmented`, `copyButton`, `holdButton`, `numberStepper`, `odometer` / `setOdometer`, and **`sideNav`** / **`sideTabs`** (see "Side navigation and side tabs").
 
 **Motion.** Controls answer with short spring micro-interactions:
 
 - buttons squish and lift, and `setButtonSuccess` morphs a button into a check and back;
 - switch thumbs stretch and checks draw;
-- tabs and `segmented` slide a pill;
+- tabs, `segmented` and `sideNav` slide a pill that squashes once on the way;
 - overlays spring in from their origin and fade out, and tooltips morph between texts;
 - toasts pile up, spread on hover and swipe away on touch;
 - `holdButton` fills while held, and `numberStepper` and `odometer` roll their digits.
@@ -121,6 +121,26 @@ Conventions:
 - Overlays return `{ open, close, isOpen, element }`.
 - `Content` can be a factory, which runs on first show.
 
+### Switchers: five looks
+
+`segmented` and `tabs` take `variant`:
+
+- `'pill'` is the default: a raised pill on a muted track;
+- `'accent'` fills the pill with the accent colour;
+- `'soft'` tints it with the accent;
+- `'outline'` draws a frame;
+- `'underline'` slides a line under the chosen item, like classic tabs.
+
+Every look slides the same pill, which squashes once in the direction it travels. Motion `'off'` turns the squash off. The chosen item's icon pops.
+`segmented({ orientation: 'vertical' })` stacks the options, and its pill slides up and down. Tab items take an `icon`. Without `variant`, the markup is the same as before.
+
+```ts
+segmented({ ariaLabel: 'On this site', options: ['Off', 'On request', 'Automatic'], variant: 'outline', fullWidth: true, onChange });
+tabs({ variant: 'underline', items: [{ value: 'a', label: 'Overview', icon: 'house', content: () => nodes }] });
+```
+
+Three modes of one setting are a segmented control, not tiles. Tiles are for options that need a picture.
+
 ### Combobox: a select with search
 
 Use it for long lists, like Lens's 100+ languages. The search ignores case and diacritics and matches the label, value, hint and keywords.
@@ -134,6 +154,57 @@ combobox({
   onChange: (code) => save(code),
 });
 ```
+
+## Side navigation and side tabs
+
+`sideNav` is a column of buttons with a pill that slides to the current one. It can hold:
+
+- places with an icon and a `badge`;
+- action buttons (`action`), which run and leave the current item alone;
+- groups under a heading;
+- separators;
+- a tree. An item with `children` is a branch. A branch with a `value` is also a place: a click chooses it, and the chevron opens and closes it.
+
+When a branch is closed over the current item, the pill waits on the branch.
+
+```ts
+const nav = sideNav({
+  ariaLabel: 'Settings',
+  variant: 'soft',                    // 'pill' (default) | 'soft' | 'accent' | 'line'
+  value: 'general',
+  onChange: (value) => show(value),
+  items: [
+    { type: 'group', label: 'Main', items: [
+      { value: 'general', label: 'General', icon: 'sliders' },
+      { value: 'sites', label: 'Sites', icon: 'layers', badge: 12 },
+      { label: 'Appearance', icon: 'droplet', children: [{ value: 'theme', label: 'Theme' }, { value: 'buttons', label: 'Buttons' }] },
+    ] },
+    { type: 'separator' },
+    { label: 'Open the docs', icon: 'external-link', action: () => open(url) },
+  ],
+});
+nav.setValue('theme');        // opens the branches above it; onChange only with setValue(v, true)
+nav.setBadge('sites', 13);
+nav.setCollapsed(true);       // an icon rail: labels become tooltips, badges become dots
+```
+
+Keys: the up and down arrows walk the shown items, Right opens a branch and enters it, Left closes it and climbs, and Home and End jump. The current item has `aria-current="page"`.
+`destroy()` stops the pill's resize watch.
+
+`sideTabs` puts a side nav next to a panel per item. An item's `content` is drawn the first time it opens, then kept.
+The root is a size container, so the layout follows its box (a dialog or a page) and not the screen. Under 600 px of width the nav folds behind a menu button that names the current section.
+`collapsible` adds a button that folds the nav into a rail, and `titles` shows the section's name above its panel. The demo page itself is built with `sideTabs`.
+
+```ts
+const settings = sideTabs({
+  ariaLabel: 'Settings', titles: true, collapsible: true, header: logo,
+  items: [{ value: 'general', label: 'General', icon: 'sliders', content: () => generalPane() }, …],
+  onChange: (value) => remember(value),
+});
+dialog({ title: 'Settings', size: 'xl', content: () => [settings.element] });
+```
+
+Give `sideTabs` a height (a fixed one, or a flex parent), and the panels scroll inside it.
 
 ## The settings pattern: tiles, examples, live preview
 
