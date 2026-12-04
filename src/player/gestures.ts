@@ -26,6 +26,8 @@ export interface GestureAdapter {
   /** Whether the controls are hidden right now. */
   controlsHidden?: () => boolean;
   toggleFullscreen?: () => void;
+  /** Whether the host counts as fullscreen (a player's own full-window mode included); default: the Fullscreen API. */
+  isFullscreen?: () => boolean;
   /** Seek by seconds; default moves `media().currentTime` inside the seekable window. */
   seekBy?: (seconds: number) => void;
   /** Volume 0..1; default sets `media().volume` (and unmutes). */
@@ -267,7 +269,8 @@ export function playerGestures(host: HTMLElement, adapter: GestureAdapter, optio
     p.valid = false;
     // A mostly vertical drag on a side, by touch, adjusts a level
     const fs = fullscreenElement();
-    const swipes = options.swipes === true || (options.swipes !== false && !!fs && (fs === host || fs.contains(host)));
+    const inFullscreen = adapter.isFullscreen ? adapter.isFullscreen() : !!fs && (fs === host || fs.contains(host));
+    const swipes = options.swipes === true || (options.swipes !== false && inFullscreen);
     if (swipes && event.pointerType !== 'mouse' && p.side !== 0 && onSurface(event.target) && Math.abs(dy) > Math.abs(dx) * 1.5) {
       const media = adapter.media();
       p.swipe = p.side > 0

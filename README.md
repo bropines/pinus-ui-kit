@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.3.2
+npm i -D github:bropines/pinus-ui-kit#v0.4.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -210,6 +210,8 @@ The arithmetic is exported as pure functions: `fitZoom`, `fitted`, `zoomAround`,
 
 `videoPlayer` is a complete player drawn with the kit. It has no dependencies (no Plyr, no `@require`), so it bundles into a userscript that Greasy Fork accepts.
 
+It covers what Plyr 3.7 does in a project like Kemono, and more. Bundled alone with its CSS and icons, minified, it is 84 KB (24 KB gzip), against 113 KB (33 KB gzip) for Plyr's script without its CSS and icon sprite. While playing, it writes to the page only what changed: the time text once a second, and the bar by transforms. Its icons are rebuilt only when they change, the mouse restarts the hide timer at most every 200 ms, and the seek bar is measured once per hover or resize.
+
 ```ts
 const player = videoPlayer({
   playlist: videos.map((v) => ({ src: v.url, title: v.name, poster: v.thumb, tracks: [] })),  // or source: url
@@ -226,9 +228,17 @@ container.append(player.element);
   - play/pause and a big play button before the first start;
   - a seek bar you can drag, showing the buffered part and the time under the pointer;
   - volume, which opens on hover;
-  - time, a speed menu, loop, captions (when tracks exist), picture in picture, fullscreen, and the playlist toggle.
+  - time, a speed menu, loop, captions (when tracks exist), AirPlay (Safari, when a target is around), picture in picture, fullscreen, and the playlist toggle.
   
-  Choose and order them with `controls: ['play', 'volume', 'time', 'speed', 'loop', 'captions', 'pip', 'fullscreen', 'playlist']`. They hide after 2.5 s without movement while playing, and stay while the pointer is on them or a menu is open.
+  Choose and order them with `controls: ['play', 'volume', 'time', 'speed', 'loop', 'captions', 'airplay', 'pip', 'fullscreen', 'playlist']`. They hide after 2.5 s without movement while playing, or as soon as the mouse leaves the player, and stay while the pointer is on them or a menu is open.
+- **Time:** a click switches between elapsed and remaining (`remainingTime: true` starts with remaining). The wheel over the volume changes it.
+- **Captions:** the player draws the cues itself, above the controls while they show. With several tracks the CC button opens a language menu, and the choice is remembered (`player.captionsLang`). The track used is the chosen language, else the track marked `default`, else the page's language, else the first.
+- **Fullscreen:**
+  - Where the Fullscreen API is missing (iPhone), the player fills the window itself and keeps its controls, gestures and captions; Escape leaves. `nativeFullscreen: true` hands the bare video to the system player instead.
+  - On a phone, a landscape video turns the screen sideways where the browser allows it.
+- **System media controls:** the title, play and pause, seeking, and next and previous in the playlist show on the lock screen, headset keys and the browser's media hub (`mediaSession: false` turns this off). The player that played last owns them.
+- **Several players on a page:** starting one pauses the others (`autopause: false` turns this off). With `keyboard: 'global'`, only the player used last answers the keys.
+- **A video that cannot be played** (a codec the browser lacks, a missing file) shows a message and a link to the file instead of a black box.
 - **Keys** (when the player has focus, or `keyboard: 'global'`):
   - `k` or Space: play;
   - ← →: seek by the seek step; ↑ ↓: volume;

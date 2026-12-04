@@ -20,6 +20,8 @@ export const PLAYER_ICONS: Readonly<Record<string, readonly Shape[]>> = {
   gauge: [p('m12 14 4-4'), p('M3.34 19a10 10 0 1 1 17.32 0')],
   captions: [['rect', { width: 18, height: 14, x: 3, y: 5, rx: 2, ry: 2 }], p('M7 15h4M15 15h2M7 11h2M13 11h4')],
   'list-video': [p('M12 12H3'), p('M16 6H3'), p('M12 18H3'), p('m16 12 5 3-5 3v-6Z')],
+  airplay: [p('M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1'), ['polygon', { points: '12 15 17 21 7 21 12 15' }]],
+  'circle-alert': [['circle', { cx: 12, cy: 12, r: 10 }], ['line', { x1: 12, x2: 12, y1: 8, y2: 12 }], ['line', { x1: 12, x2: 12.01, y1: 16, y2: 16 }]],
   'chevron-left': [p('m15 18-6-6 6-6')],
   'chevron-right': [p('m9 18 6-6-6-6')],
   sun: [['circle', { cx: 12, cy: 12, r: 4 }], p('M12 2v2'), p('M12 20v2'), p('m4.93 4.93 1.41 1.41'), p('m17.66 17.66 1.41 1.41'), p('M2 12h2'), p('M20 12h2'), p('m6.34 17.66-1.41 1.41'), p('m19.07 4.93-1.41 1.41')],

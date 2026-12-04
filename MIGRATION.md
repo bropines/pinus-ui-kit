@@ -3,14 +3,14 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.3.2
+npm i -D github:bropines/pinus-ui-kit#v0.4.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
 
 ## The rename (0.3.0)
 
-The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.3.2` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
+The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.4.0` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
 
 ## kemono-download-button (prefix `kdl`)
 
@@ -57,6 +57,8 @@ With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so 
    - The player settings section becomes `...playerSettings({ store, storePrefix: 'kui.', labels })`.
    - CSS: remove `kuiPlyr.styles.ts` and the `--plyr-*` mapping. Classes are `kdl-ui-player*` and `kdl-ui-gesture-*`.
    - To keep Plyr instead, call `playerGestures(host, adapter)` on it (README, "Video player") and keep the rest as it is.
+   - **0.4.0:** Kemono's Plyr ran with `keyboard: { global: true }`, so its keys worked without focusing the player. Pass `keyboard: 'global'` to keep that. With several players on a page, only the one used last answers.
+   - **0.4.0:** new labels: `captionsOff`, `airplay`, `remaining`, `error`, `openFile`. Without them the English defaults show.
 8. Delete `src/ui/kit/` and keep `demo.ts` only if you still want the in-script demo. The package demo covers every component.
 
 ## lens-translate-userscript (prefix `lt`)

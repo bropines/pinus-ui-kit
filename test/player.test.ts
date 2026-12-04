@@ -163,6 +163,98 @@ describe('videoPlayer', () => {
   });
 });
 
+describe('videoPlayer against Plyr', () => {
+  const made: kit.VideoPlayerHandle[] = [];
+  const make = (opts: kit.VideoPlayerOptions = {}) => {
+    const p = kit.videoPlayer({ source: 'a.mp4', ...opts });
+    document.body.append(p.element);
+    made.push(p);
+    return p;
+  };
+  afterEach(() => {
+    for (const p of made.splice(0)) {
+      p.destroy();
+      p.element.remove();
+    }
+  });
+  const fake = (video: HTMLVideoElement, props: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(props)) Object.defineProperty(video, k, { configurable: true, writable: true, value: v });
+  };
+
+  it('finds the length of a WebM that reports seekable [0, Infinity]', () => {
+    const p = make();
+    let jumpedTo = 0;
+    fake(p.video, { duration: Infinity, seekable: { length: 1, start: () => 0, end: () => Infinity } });
+    Object.defineProperty(p.video, 'currentTime', { configurable: true, get: () => jumpedTo, set: (t: number) => void (jumpedTo = t) });
+    p.video.dispatchEvent(new Event('loadedmetadata'));
+    expect(jumpedTo).toBe(1e101);
+  });
+
+  it('leaves a live stream with a finite seekable range alone', () => {
+    const p = make();
+    let jumpedTo = 0;
+    fake(p.video, { duration: Infinity, seekable: { length: 1, start: () => 40, end: () => 60 } });
+    Object.defineProperty(p.video, 'currentTime', { configurable: true, get: () => jumpedTo, set: (t: number) => void (jumpedTo = t) });
+    p.video.dispatchEvent(new Event('loadedmetadata'));
+    expect(jumpedTo).toBe(0);
+  });
+
+  it('keeps focus in the player after the big play button, so the keys still work', () => {
+    const p = make();
+    p.box.querySelector<HTMLButtonElement>('.kdl-ui-player__big')?.click();
+    expect(document.activeElement).toBe(p.box);
+  });
+
+  it('pauses the other players when one starts', () => {
+    const a = make();
+    const b = make();
+    const paused = vi.fn();
+    fake(a.video, { paused: false, pause: paused });
+    b.video.dispatchEvent(new Event('play'));
+    expect(paused).toHaveBeenCalledTimes(1);
+  });
+
+  it('with global keys, only the player used last answers', () => {
+    const a = make({ keyboard: 'global' });
+    const b = make({ keyboard: 'global' });
+    b.box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true }));
+    expect(b.video.loop).toBe(true);
+    expect(a.video.loop).toBe(false);
+  });
+
+  it('fills the window itself where the Fullscreen API is missing, and Escape leaves', () => {
+    const p = make();
+    Object.defineProperty(p.box, 'requestFullscreen', { configurable: true, value: undefined });
+    p.toggleFullscreen();
+    expect(p.box.classList.contains('kdl-ui-player--window-full')).toBe(true);
+    expect(p.box.classList.contains('kdl-ui-player--fullscreen')).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(p.box.classList.contains('kdl-ui-player--window-full')).toBe(false);
+  });
+
+  it('says when a video cannot be played and links the file', () => {
+    const p = make({ source: 'https://example.test/v.mkv' });
+    p.video.dispatchEvent(new Event('error'));
+    const box = p.box.querySelector<HTMLElement>('.kdl-ui-player__error');
+    expect(box?.hidden).toBe(false);
+    expect(box?.querySelector('a')?.getAttribute('href')).toBe('https://example.test/v.mkv');
+    p.video.dispatchEvent(new Event('loadstart'));
+    expect(box?.hidden).toBe(true);
+  });
+
+  it('a click on the time switches to the remaining time', () => {
+    const p = make();
+    fake(p.video, { duration: 100 });
+    Object.defineProperty(p.video, 'currentTime', { configurable: true, get: () => 30, set: () => undefined });
+    const time = p.box.querySelector<HTMLButtonElement>('.kdl-ui-player__time');
+    time?.click();
+    expect(time?.textContent).toBe('-1:10 / 1:40');
+    time?.click();
+    expect(time?.textContent).toBe('0:30 / 1:40');
+  });
+});
+
 describe('playerGestures', () => {
   const setup = () => {
     vi.useFakeTimers();

@@ -5,6 +5,7 @@ import { useStyles } from '../core/registry';
 import { button } from '../primitives/button';
 import { tooltip, setTooltip } from '../primitives/tooltip';
 import { popover, type PopoverHandle } from '../primitives/popover';
+import { lockPageScroll } from '../behaviors/modal';
 import { playerIcon } from './icons';
 import { playerStyles } from './player.styles';
 import { playerGestures, type PlayerGesturesOptions } from './gestures';
@@ -28,7 +29,7 @@ export interface PlayerSource {
   tracks?: PlayerTrack[];
 }
 
-export type PlayerControl = 'play' | 'volume' | 'time' | 'speed' | 'loop' | 'captions' | 'pip' | 'fullscreen' | 'playlist';
+export type PlayerControl = 'play' | 'volume' | 'time' | 'speed' | 'loop' | 'captions' | 'airplay' | 'pip' | 'fullscreen' | 'playlist';
 
 export interface VideoPlayerOptions {
   /** One video, or start a playlist at `index`. */
@@ -48,8 +49,22 @@ export interface VideoPlayerOptions {
   controls?: PlayerControl[];
   /** Your buttons in the bar, before speed / loop / fullscreen. */
   actions?: (player: VideoPlayerHandle) => Child[];
-  /** Keys: when the player has focus (default), on the whole page ('global'), or off. */
+  /**
+   * Keys: when the player has focus (default), on the whole page ('global'), or off. With several
+   * global players on a page, only the one used last answers.
+   */
   keyboard?: 'focused' | 'global' | false;
+  /** Pause the page's other kit players when this one starts (default true). */
+  autopause?: boolean;
+  /** Start with the remaining time instead of the elapsed (a click on the time switches). */
+  remainingTime?: boolean;
+  /**
+   * Where the Fullscreen API is missing (iPhone), the player fills the window itself and keeps its controls,
+   * gestures and captions (default). true: hand the bare <video> to the system player instead.
+   */
+  nativeFullscreen?: boolean;
+  /** Title, play/pause, seek and next/previous on the system media controls and lock screen (default true). */
+  mediaSession?: boolean;
   /** Gesture options (the `gestures` pref turns them on or off). */
   gestures?: Omit<PlayerGesturesOptions, 'seekStep'>;
   /** Hide the controls after this many ms without movement while playing (default 2500). */
@@ -98,7 +113,17 @@ export interface VideoPlayerHandle {
 const asSource = (s: string | PlayerSource): PlayerSource => (typeof s === 'string' ? { src: s } : s);
 const titleOf = (s: PlayerSource, i: number) => s.title || decodeURIComponent(s.src.split('/').pop()?.split('?')[0] || '') || `#${i + 1}`;
 const DEFAULT_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-const ALL_CONTROLS: PlayerControl[] = ['play', 'volume', 'time', 'speed', 'loop', 'captions', 'pip', 'fullscreen', 'playlist'];
+const ALL_CONTROLS: PlayerControl[] = ['play', 'volume', 'time', 'speed', 'loop', 'captions', 'airplay', 'pip', 'fullscreen', 'playlist'];
+
+// Every live kit player on the page: autopause, the global keys' owner and the media session's owner
+const livePlayers = new Set<HTMLVideoElement>();
+let lastUsed: HTMLVideoElement | null = null;
+let sessionOwner: HTMLVideoElement | null = null;
+
+type WebKitVideo = HTMLVideoElement & {
+  webkitShowPlaybackTargetPicker?: () => void;
+  requestPictureInPicture?: () => Promise<unknown>;
+};
 
 // A key typed into a field (or a slider's arrows) belongs to that control
 function typing(event: KeyboardEvent): boolean {
@@ -144,11 +169,25 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   const volume = el('input', { type: 'range', className: `${P}-ui-player__volume`, min: '0', max: '1', step: '0.05' });
   volume.setAttribute('aria-label', L('volume'));
   const volumeGroup = el('div', { className: `${P}-ui-player__volume-group` }, [muteBtn, volume]);
-  const time = el('div', { className: `${P}-ui-player__time`, textContent: '0:00 / 0:00' });
+  const time = el('button', { type: 'button', className: `${P}-ui-player__time`, textContent: '0:00 / 0:00' });
+  let showRemaining = !!options.remainingTime;
+  time.title = L('remaining');
+  time.setAttribute('aria-pressed', String(showRemaining));
+  time.addEventListener('click', () => {
+    showRemaining = !showRemaining;
+    time.setAttribute('aria-pressed', String(showRemaining));
+    shownTime = '';
+    syncTime();
+  });
   const speedBtn = button({ label: '1×', variant: 'ghost', size: 'sm', ariaLabel: L('speed'), className: `${P}-ui-player__btn ${P}-ui-player__btn--speed` });
   tooltip(speedBtn, { text: L('speed'), side: 'top' });
   const loopBtn = ctl('repeat', L('loop'), () => handle.setLoop(!video.loop), 'loop');
-  const ccBtn = ctl('captions', L('captions'), () => handle.setCaptions(!captionsOn), 'captions');
+  // One caption track: the button toggles it. Several: it opens the language menu (the popover's own click)
+  const ccBtn = ctl('captions', L('captions'), () => {
+    if (!captionMenu) handle.setCaptions(!captionsOn);
+  }, 'captions');
+  const airplayBtn = ctl('airplay', L('airplay'), () => (video as WebKitVideo).webkitShowPlaybackTargetPicker?.(), 'airplay');
+  airplayBtn.hidden = true;
   const pipBtn = ctl('picture-in-picture-2', L('pip'), () => handle.togglePip(), 'pip');
   const fsBtn = ctl('maximize', L('fullscreen'), () => handle.toggleFullscreen(), 'fullscreen');
   const listBtn = ctl('list-video', L('playlist'), () => setListOpen(listPanel.hidden === true), 'playlist');
@@ -172,7 +211,11 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   spinner.setAttribute('aria-hidden', 'true');
   const big = el('button', { type: 'button', className: `${P}-ui-player__big` }, [playerIcon('play')]);
   big.setAttribute('aria-label', L('play'));
-  big.addEventListener('click', () => void handle.play());
+  big.addEventListener('click', () => {
+    // The button hides once playing; keep focus in the player so its keys keep working
+    box.focus({ preventScroll: true });
+    void handle.play();
+  });
 
   const left = el('div', { className: `${P}-ui-player__group` }, [
     wanted.has('play') ? playBtn : null,
@@ -182,7 +225,13 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   const right = el('div', { className: `${P}-ui-player__group` });
   const bar = el('div', { className: `${P}-ui-player__bar` }, [left, right]);
   const controls = el('div', { className: `${P}-ui-player__controls` }, [seek, bar]);
-  const box = el('div', { className: `${P}-ui-player`, tabIndex: 0 }, [video, spinner, big, controls]);
+  const captionBox = el('div', { className: `${P}-ui-player__captions`, hidden: true });
+  // A source the browser cannot play (codec, 404): say so and link the file, instead of a black box
+  const errorText = el('p', { className: `${P}-ui-player__error-text` });
+  const errorLink = el('a', { className: `${P}-ui-player__error-link`, target: '_blank', rel: 'noopener noreferrer' });
+  const errorBox = el('div', { className: `${P}-ui-player__error`, hidden: true }, [playerIcon('circle-alert'), errorText, errorLink]);
+  errorBox.setAttribute('role', 'alert');
+  const box = el('div', { className: `${P}-ui-player`, tabIndex: 0 }, [video, captionBox, spinner, big, errorBox, controls]);
   box.setAttribute('role', 'region');
 
   const listPanel = el('div', { className: `${P}-ui-player__list` });
@@ -192,7 +241,12 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   const element = el('div', { className: cx(`${P}-ui-player-wrap`, options.className) }, [layout]);
 
   // ---- state shown in the controls ----
+  // Rebuilds an icon only when it changes: sync runs on every volume step and fullscreen change
+  const iconShown = new WeakMap<HTMLElement, string>();
   const setIcon = (btn: HTMLElement, name: string, label: string) => {
+    const key = `${name}\n${label}`;
+    if (iconShown.get(btn) === key) return;
+    iconShown.set(btn, key);
     btn.replaceChildren(playerIcon(name));
     btn.setAttribute('aria-label', label);
     setTooltip(btn, label);
@@ -214,20 +268,64 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     volume.style.setProperty(`--${P}-ui-fill`, `${(silent ? 0 : video.volume) * 100}%`);
   };
 
+  // Runs on every timeupdate and progress event: write only what changed, and only compositor-friendly
+  // transforms for the bar (no layout)
+  let shownTime = '';
+  let shownShare = -1;
+  let shownBuffered = -1;
+  let shownNow = -1;
+  let shownMax = -1;
   const syncTime = () => {
     const range = seekWindow(video);
     const duration = range ? range.end : 0;
     const now = video.currentTime || 0;
     const long = duration >= 3600;
-    time.textContent = `${formatTime(now, long)} / ${formatTime(duration, long)}`;
+    const left = showRemaining && duration ? `-${formatTime(duration - now, long)}` : formatTime(now, long);
+    const text = `${left} / ${formatTime(duration, long)}`;
+    if (text !== shownTime) {
+      shownTime = text;
+      time.textContent = text;
+    }
     const share = duration ? clamp01(now / duration) : 0;
-    played.style.setProperty('transform', `scaleX(${share})`);
-    thumb.style.setProperty('left', `${share * 100}%`);
-    buffered.style.setProperty('transform', `scaleX(${duration ? clamp01(bufferedEnd(video) / duration) : 0})`);
-    seek.setAttribute('aria-valuemax', String(Math.round(duration)));
-    seek.setAttribute('aria-valuenow', String(Math.round(now)));
-    seek.setAttribute('aria-valuetext', `${formatTime(now)} / ${formatTime(duration)}`);
+    if (share !== shownShare) {
+      shownShare = share;
+      played.style.setProperty('transform', `scaleX(${share})`);
+      thumb.style.setProperty(`--${P}-ui-x`, `${share * seekWidth()}px`);
+    }
+    const ahead = duration ? clamp01(bufferedEnd(video) / duration) : 0;
+    if (ahead !== shownBuffered) {
+      shownBuffered = ahead;
+      buffered.style.setProperty('transform', `scaleX(${ahead})`);
+    }
+    const max = Math.round(duration);
+    const at = Math.round(now);
+    if (max !== shownMax || at !== shownNow) {
+      shownMax = max;
+      shownNow = at;
+      seek.setAttribute('aria-valuemax', String(max));
+      seek.setAttribute('aria-valuenow', String(at));
+      seek.setAttribute('aria-valuetext', `${formatTime(now)} / ${formatTime(duration)}`);
+    }
   };
+  // The seek bar's width, measured once per resize (the thumb moves by transform, not by left)
+  let seekWidthPx = -1;
+  const observesSize = typeof ResizeObserver === 'function';
+  const seekWidth = () => {
+    if (seekWidthPx >= 0) return seekWidthPx;
+    const width = seek.clientWidth;
+    if (observesSize) seekWidthPx = width;
+    return width;
+  };
+  if (observesSize) {
+    const sizes = new ResizeObserver(() => {
+      seekWidthPx = -1;
+      seekRect = null;
+      shownShare = -1;
+      syncTime();
+    });
+    sizes.observe(seek);
+    cleanup.push(() => sizes.disconnect());
+  }
 
   const syncToggles = () => {
     speedBtn.textContent = `${video.playbackRate}×`;
@@ -239,11 +337,11 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     loopBtn.setAttribute('aria-pressed', String(video.loop));
     ccBtn.dataset['state'] = captionsOn ? 'on' : 'off';
     ccBtn.setAttribute('aria-pressed', String(captionsOn));
-    ccBtn.hidden = !hasCaptions();
-    const fs = !!fullscreenElement() && (fullscreenElement() === box || !!fullscreenElement()?.contains(box));
+    ccBtn.hidden = !captionTracks().length;
+    const fs = isFullscreen();
     box.classList.toggle(`${P}-ui-player--fullscreen`, fs);
     setIcon(fsBtn, fs ? 'minimize' : 'maximize', L(fs ? 'exitFullscreen' : 'fullscreen'));
-    pipBtn.hidden = !('pictureInPictureEnabled' in document) || !(document as Document & { pictureInPictureEnabled?: boolean }).pictureInPictureEnabled;
+    pipBtn.hidden = !(document as Document & { pictureInPictureEnabled?: boolean }).pictureInPictureEnabled || video.disablePictureInPicture;
     listBtn.hidden = playlist.length < 2;
   };
 
@@ -262,25 +360,49 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     if (video.paused || destroyed) return;
     idleTimer = setTimeout(() => {
       // Never while the pointer is on the controls or a menu is open
-      if (!video.paused && !controls.matches(':hover') && !speedMenu?.isOpen()) box.classList.add(`${P}-ui-player--idle`);
+      if (!video.paused && !controls.matches(':hover') && !menuOpen()) box.classList.add(`${P}-ui-player--idle`);
     }, idleMs);
   }
+  const menuOpen = () => !!speedMenu?.isOpen() || !!captionMenu?.isOpen();
+  // A mouse moves hundreds of times a second: restart the hide timer at most every 200 ms
+  let lastBump = -Infinity;
   box.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse') bumpIdle();
+    if (e.pointerType !== 'mouse') return;
+    if (e.timeStamp - lastBump < 200 && !controlsHidden()) return;
+    lastBump = e.timeStamp;
+    bumpIdle();
+  });
+  // The pointer left the player while it plays: hide the controls now, as Plyr does
+  box.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse' || video.paused || dragging || menuOpen() || box.contains(document.activeElement)) return;
+    clearTimeout(idleTimer);
+    box.classList.add(`${P}-ui-player--idle`);
   });
   box.addEventListener('focusin', () => bumpIdle());
+  // The global keys answer the player used last
+  const markUsed = () => {
+    lastUsed = video;
+  };
+  box.addEventListener('pointerdown', markUsed);
+  box.addEventListener('focusin', markUsed);
 
   // ---- seek bar dragging ----
+  // Measured once per hover or drag, not on every pointer move (a read after the tip's write forces layout)
+  let seekRect: DOMRect | null = null;
   const shareAt = (clientX: number) => {
-    const rect = seek.getBoundingClientRect();
-    return rect.width ? clamp01((clientX - rect.left) / rect.width) : 0;
+    seekRect ??= seek.getBoundingClientRect();
+    return seekRect.width ? clamp01((clientX - seekRect.left) / seekRect.width) : 0;
   };
+  seek.addEventListener('pointerenter', () => {
+    seekRect = null;
+  });
   let dragging = false;
   let resumeAfterDrag = false;
   seek.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
     const range = seekWindow(video);
     if (!range) return;
+    seekRect = null;
     dragging = true;
     resumeAfterDrag = !video.paused;
     video.pause();
@@ -298,7 +420,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     const share = shareAt(e.clientX);
     if (range) {
       hoverTip.textContent = formatTime(range.start + share * (range.end - range.start));
-      hoverTip.style.setProperty('left', `${share * 100}%`);
+      hoverTip.style.setProperty(`--${P}-ui-x`, `${share * (seekRect?.width ?? 0)}px`);
     }
     if (!dragging || !range) return;
     seekTo(video, range.start + share * (range.end - range.start));
@@ -315,6 +437,13 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   seek.addEventListener('lostpointercapture', endDrag);
 
   volume.addEventListener('input', () => handle.setVolume(Number(volume.value)));
+  // The wheel over the volume changes it, a step per notch
+  const onWheel = (e: WheelEvent) => {
+    if (!e.deltaY) return;
+    e.preventDefault();
+    handle.setVolume((video.muted ? 0 : video.volume) + (e.deltaY < 0 ? 0.05 : -0.05));
+  };
+  volumeGroup.addEventListener('wheel', onWheel, { passive: false });
 
   // ---- speed menu ----
   let speedMenu: PopoverHandle | null = null;
@@ -344,16 +473,113 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
 
   // ---- captions ----
   let captionsOn = prefs.captions;
-  const hasCaptions = () => Array.from(video.textTracks ?? []).some((t) => t.kind === 'subtitles' || t.kind === 'captions');
-  const applyCaptions = () => {
-    let first = true;
-    for (const track of Array.from(video.textTracks ?? [])) {
-      if (track.kind !== 'subtitles' && track.kind !== 'captions') continue;
-      track.mode = captionsOn && first ? 'showing' : 'hidden';
-      first = false;
+  const captionTracks = () => Array.from(video.textTracks ?? []).filter((t) => t.kind === 'subtitles' || t.kind === 'captions');
+  // The language picked in the menu is remembered apart from the on/off pref
+  const langKey = playerKey('captionsLang', prefix);
+  let captionLang = (() => {
+    try {
+      const stored = store?.get(langKey);
+      return typeof stored === 'string' ? stored : '';
+    } catch {
+      return '';
     }
+  })();
+  // The picked language, else the track marked default, else the page's language, else the first
+  const pickTrack = (tracks: TextTrack[]): TextTrack | undefined => {
+    const marked = Array.from(video.querySelectorAll('track')).find((t) => t.default)?.track;
+    const page = (document.documentElement.lang || navigator.language || '').slice(0, 2).toLowerCase();
+    return (
+      (captionLang && tracks.find((t) => t.language === captionLang)) ||
+      (marked && tracks.includes(marked) ? marked : undefined) ||
+      (page && tracks.find((t) => t.language.slice(0, 2).toLowerCase() === page)) ||
+      tracks[0]
+    );
+  };
+  const captionList = el('div', { className: `${P}-ui-player__menu` });
+  captionList.setAttribute('role', 'menu');
+  const captionItems = () => {
+    const tracks = captionTracks();
+    const entry = (text: string, checked: boolean, pick: () => void) => {
+      const item = el('button', { type: 'button', className: `${P}-ui-player__menu-item`, textContent: text }, [checked ? playerIcon('check', `${P}-ui-player__menu-check`) : null]);
+      item.setAttribute('role', 'menuitemradio');
+      item.setAttribute('aria-checked', String(checked));
+      item.addEventListener('click', () => {
+        pick();
+        captionMenu?.close();
+      });
+      return item;
+    };
+    return [
+      entry(L('captionsOff'), !captionsOn, () => handle.setCaptions(false)),
+      ...tracks.map((track, i) =>
+        entry(track.label || track.language || `#${i + 1}`, captionsOn && track === captionTrack, () => {
+          captionLang = track.language;
+          try {
+            store?.set(langKey, captionLang);
+          } catch {
+            // not remembered
+          }
+          handle.setCaptions(true);
+        })
+      ),
+    ];
+  };
+  // Built only when a video has several tracks; the list is redrawn when it opens
+  let captionMenu: PopoverHandle | null = null;
+  const ensureCaptionMenu = () => {
+    if (captionMenu || captionTracks().length < 2) return;
+    captionMenu = popover({
+      trigger: ccBtn,
+      side: 'top',
+      ariaLabel: L('captions'),
+      className: `${P}-ui-player__popover`,
+      content: () => [captionList],
+      // The list is kept current (applyCaptions), so it is measured at its real size when placed
+      onOpenChange: () => bumpIdle(),
+    });
+  };
+  // The player draws the cues itself (the track stays 'hidden'), so they sit above the controls. When only the
+  // <video> is fullscreen (iPhone), the player's layer is not on screen and the browser draws them.
+  let captionTrack: TextTrack | null = null;
+  let nativeCaptions = false;
+  let shownCaptions = '';
+  const cueText = (cue: TextTrackCue): string => {
+    const vtt = cue as TextTrackCue & { getCueAsHTML?: () => DocumentFragment; text?: string };
+    try {
+      if (vtt.getCueAsHTML) return vtt.getCueAsHTML().textContent ?? '';
+    } catch {
+      // fall back to the raw text
+    }
+    return (vtt.text ?? '').replace(/<[^>]*>/g, '');
+  };
+  const drawCaptions = () => {
+    const cues = captionTrack && captionsOn && !nativeCaptions ? Array.from(captionTrack.activeCues ?? []) : [];
+    const lines = cues.map(cueText).filter((text) => text.trim());
+    const joined = lines.join('\n');
+    if (joined === shownCaptions) return;
+    shownCaptions = joined;
+    captionBox.replaceChildren(...lines.map((text) => el('span', { className: `${P}-ui-player__caption`, textContent: text })));
+    captionBox.hidden = !lines.length;
+  };
+  const applyCaptions = () => {
+    captionTrack?.removeEventListener('cuechange', drawCaptions);
+    const tracks = captionTracks();
+    captionTrack = captionsOn ? pickTrack(tracks) ?? null : null;
+    for (const track of tracks) track.mode = track === captionTrack ? (nativeCaptions ? 'showing' : 'hidden') : 'disabled';
+    captionTrack?.addEventListener('cuechange', drawCaptions);
+    drawCaptions();
+    ensureCaptionMenu();
+    if (captionMenu) captionList.replaceChildren(...captionItems());
     syncToggles();
   };
+  video.addEventListener('webkitbeginfullscreen', () => {
+    nativeCaptions = true;
+    applyCaptions();
+  });
+  video.addEventListener('webkitendfullscreen', () => {
+    nativeCaptions = false;
+    applyCaptions();
+  });
 
   // ---- playlist ----
   let listOpen = options.playlistOpen ?? playlist.length > 1;
@@ -411,14 +637,19 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     }
     if (source.poster) video.poster = source.poster;
     else video.removeAttribute('poster');
-    if (source.type) video.append(el('source', { src: source.src, type: source.type }));
-    else video.src = source.src;
+    if (source.type) {
+      // With a <source> child the failure is reported on it, not on the video
+      const child = el('source', { src: source.src, type: source.type });
+      child.addEventListener('error', showError);
+      video.append(child);
+    } else video.src = source.src;
     for (const t of source.tracks ?? []) {
       const track = el('track', { src: t.src, kind: t.kind ?? 'subtitles', default: !!t.default });
       if (t.srclang) track.srclang = t.srclang;
       if (t.label) track.label = t.label;
       video.append(track);
     }
+    applyCaptions();
     box.setAttribute('aria-label', source.title || L('player'));
     restoreAt = 0;
     if (prefs.rememberPosition && store) {
@@ -443,8 +674,100 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
 
   on('play', () => {
     started = true;
+    lastUsed = video;
+    if (options.autopause !== false) for (const other of livePlayers) if (other !== video && !other.paused) other.pause();
+    claimMediaSession();
     syncPlay();
   });
+  on('ratechange', () => updatePositionState());
+  on('seeked', () => updatePositionState());
+
+  // ---- system media controls (lock screen, headset keys, the browser's media hub) ----
+  const mediaSession = options.mediaSession !== false && typeof navigator !== 'undefined' ? navigator.mediaSession : undefined;
+  const sessionActions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+    ['play', () => void handle.play()],
+    ['pause', () => video.pause()],
+    ['seekbackward', (d) => handle.seekBy(-(d.seekOffset || prefs.seekStep))],
+    ['seekforward', (d) => handle.seekBy(d.seekOffset || prefs.seekStep)],
+    ['seekto', (d) => d.seekTime != null && handle.seek(d.seekTime)],
+    ['previoustrack', () => index > 0 && handle.select(index - 1)],
+    ['nexttrack', () => index < playlist.length - 1 && handle.select(index + 1)],
+  ];
+  function claimMediaSession(): void {
+    if (!mediaSession) return;
+    sessionOwner = video;
+    const source = playlist[index];
+    try {
+      if (typeof MediaMetadata === 'function' && source) {
+        mediaSession.metadata = new MediaMetadata({ title: titleOf(source, index), artwork: source.poster ? [{ src: source.poster }] : [] });
+      }
+    } catch {
+      // metadata refused
+    }
+    for (const [action, fn] of sessionActions) {
+      const enabled = (action !== 'previoustrack' || index > 0) && (action !== 'nexttrack' || index < playlist.length - 1);
+      try {
+        mediaSession.setActionHandler(action, enabled ? fn : null);
+      } catch {
+        // an action this browser does not know
+      }
+    }
+    updatePositionState();
+  }
+  function updatePositionState(): void {
+    if (!mediaSession || sessionOwner !== video) return;
+    const range = seekWindow(video);
+    try {
+      if (range && range.start === 0) mediaSession.setPositionState?.({ duration: range.end, position: Math.min(video.currentTime, range.end), playbackRate: video.playbackRate || 1 });
+    } catch {
+      // a position the browser rejects
+    }
+  }
+  cleanup.push(() => {
+    if (!mediaSession || sessionOwner !== video) return;
+    sessionOwner = null;
+    for (const [action] of sessionActions) {
+      try {
+        mediaSession.setActionHandler(action, null);
+      } catch {
+        // unknown action
+      }
+    }
+    try {
+      mediaSession.metadata = null;
+    } catch {
+      // ignore
+    }
+  });
+
+  // ---- a source that cannot be played ----
+  const showError = () => {
+    const source = playlist[index];
+    if (!source) return;
+    errorText.textContent = L('error');
+    errorLink.textContent = L('openFile');
+    errorLink.href = source.src;
+    errorBox.hidden = false;
+    captionBox.hidden = true;
+    shownCaptions = '';
+    box.classList.add(`${P}-ui-player--error`);
+    box.classList.remove(`${P}-ui-player--waiting`);
+  };
+  const hideError = () => {
+    errorBox.hidden = true;
+    box.classList.remove(`${P}-ui-player--error`);
+  };
+  on('error', showError);
+  on('loadstart', hideError);
+
+  // ---- AirPlay (Safari) ----
+  if (typeof (window as Window & { WebKitPlaybackTargetAvailabilityEvent?: unknown }).WebKitPlaybackTargetAvailabilityEvent === 'function') {
+    const onTargets = (e: Event) => {
+      airplayBtn.hidden = (e as Event & { availability?: string }).availability !== 'available';
+    };
+    video.addEventListener('webkitplaybacktargetavailabilitychanged', onTargets);
+    cleanup.push(() => video.removeEventListener('webkitplaybacktargetavailabilitychanged', onTargets));
+  }
   on('pause', () => {
     syncPlay();
     savePosition(true);
@@ -454,10 +777,18 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     savePosition(false);
   });
   on('progress', syncTime);
-  on('durationchange', syncTime);
+  on('durationchange', () => {
+    syncTime();
+    updatePositionState();
+  });
   // A WebM written by MediaRecorder carries no duration (Infinity) until the browser has read to its end:
-  // jump far ahead once so it finds out, then come back. A live stream has seekable ranges and is left alone.
+  // jump far ahead once so it finds out, then come back. Chromium reports its seekable range as [0, Infinity];
+  // a live stream has a finite seekable range and is left alone.
   let probing = false;
+  const unknownLength = () => {
+    const ranges = video.seekable;
+    return video.duration === Infinity && (!ranges?.length || !Number.isFinite(ranges.end(ranges.length - 1)));
+  };
   on('durationchange', () => {
     if (!probing || !Number.isFinite(video.duration)) return;
     probing = false;
@@ -465,7 +796,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     syncTime();
   });
   on('loadedmetadata', () => {
-    if (video.duration === Infinity && !video.seekable?.length) {
+    if (unknownLength()) {
       probing = true;
       try {
         video.currentTime = 1e101;
@@ -509,7 +840,53 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     }
   }
 
-  const onFullscreen = () => syncToggles();
+  // ---- fullscreen ----
+  // Where the Fullscreen API is missing (iPhone), the player fills the window itself
+  let windowFull = false;
+  const hasFullscreenApi = () => !!(box.requestFullscreen || (box as HTMLElement & { webkitRequestFullscreen?: unknown }).webkitRequestFullscreen);
+  function isFullscreen(): boolean {
+    if (windowFull) return true;
+    const fs = fullscreenElement();
+    return !!fs && (fs === box || fs.contains(box));
+  }
+  const onWindowKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && windowFull) {
+      e.preventDefault();
+      setWindowFull(false);
+    }
+  };
+  function setWindowFull(on: boolean): void {
+    if (on === windowFull) return;
+    windowFull = on;
+    box.classList.toggle(`${P}-ui-player--window-full`, on);
+    lockPageScroll(on);
+    if (on) document.addEventListener('keydown', onWindowKey, true);
+    else document.removeEventListener('keydown', onWindowKey, true);
+    seekWidthPx = -1;
+    shownShare = -1;
+    syncToggles();
+    syncTime();
+  }
+  cleanup.push(() => setWindowFull(false));
+  // A landscape video turns the phone sideways in fullscreen (where the browser allows it)
+  const orientation = (screen as Screen & { orientation?: ScreenOrientation & { lock?: (o: string) => Promise<void> } }).orientation;
+  let lockedOrientation = false;
+  const onFullscreen = () => {
+    const fs = isFullscreen();
+    if (fs && !lockedOrientation && orientation?.lock && video.videoWidth > video.videoHeight && matchMedia('(pointer: coarse)').matches) {
+      orientation.lock('landscape').then(() => (lockedOrientation = true), () => undefined);
+    } else if (!fs && lockedOrientation) {
+      lockedOrientation = false;
+      try {
+        orientation?.unlock();
+      } catch {
+        // not locked
+      }
+    }
+    seekWidthPx = -1;
+    shownShare = -1;
+    syncToggles();
+  };
   document.addEventListener('fullscreenchange', onFullscreen);
   document.addEventListener('webkitfullscreenchange', onFullscreen);
   cleanup.push(() => {
@@ -520,7 +897,13 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
   // ---- keyboard ----
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || typing(event)) return;
-    if (options.keyboard !== 'global' && !event.composedPath().includes(box)) return;
+    const inside = event.composedPath().includes(box);
+    if (options.keyboard !== 'global' && !inside) return;
+    // Global keys: the player used last, else the first one on the page that is still there
+    if (!inside && options.keyboard === 'global') {
+      const owner = lastUsed && livePlayers.has(lastUsed) && lastUsed.isConnected ? lastUsed : [...livePlayers].find((v) => v.isConnected);
+      if (owner !== video) return;
+    }
     const key = event.key;
     const step = prefs.seekStep;
     let handled = true;
@@ -571,6 +954,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
           showControls: (show) => showControls(show),
           controlsHidden,
           toggleFullscreen: () => handle.toggleFullscreen(),
+          isFullscreen,
           seekBy: (s) => handle.seekBy(s),
           setVolume: (v) => handle.setVolume(v),
         },
@@ -661,7 +1045,10 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       writePlayerPref(store, 'captions', value, prefix);
       applyCaptions();
     },
-    toggleFullscreen: () => toggleFullscreen(box, video),
+    toggleFullscreen() {
+      if (windowFull || (!hasFullscreenApi() && !options.nativeFullscreen)) setWindowFull(!windowFull);
+      else toggleFullscreen(box, video);
+    },
     togglePip() {
       const doc = document as Document & { pictureInPictureElement?: Element | null; exitPictureInPicture?: () => Promise<void> };
       const v = video as HTMLVideoElement & { requestPictureInPicture?: () => Promise<unknown> };
@@ -679,7 +1066,12 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       setIcon(loopBtn, 'repeat', L('loop'));
       setIcon(ccBtn, 'captions', L('captions'));
       setIcon(pipBtn, 'picture-in-picture-2', L('pip'));
+      setIcon(airplayBtn, 'airplay', L('airplay'));
       setIcon(listBtn, 'list-video', L('playlist'));
+      time.title = L('remaining');
+      if (captionMenu) captionList.replaceChildren(...captionItems());
+      if (!errorBox.hidden) showError();
+      speedShown = NaN;
       syncAll();
     },
     destroy() {
@@ -688,6 +1080,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       savePosition(true);
       clearTimeout(idleTimer);
       speedMenu?.close();
+      captionMenu?.close();
       cleanup.forEach((fn) => fn());
       video.pause();
       video.removeAttribute('src');
@@ -708,6 +1101,7 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
       wanted.has('speed') ? speedBtn : null,
       wanted.has('loop') ? loopBtn : null,
       wanted.has('playlist') ? listBtn : null,
+      wanted.has('airplay') ? airplayBtn : null,
       wanted.has('pip') ? pipBtn : null,
       wanted.has('fullscreen') ? fsBtn : null,
     ].filter(Boolean) as HTMLElement[])
@@ -715,6 +1109,11 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
 
   video.volume = prefs.volume;
   video.muted = prefs.muted;
+  livePlayers.add(video);
+  cleanup.push(() => {
+    livePlayers.delete(video);
+    if (lastUsed === video) lastUsed = null;
+  });
   load(prefs.autoplay);
   return handle;
 }

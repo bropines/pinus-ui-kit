@@ -87,6 +87,15 @@ export interface PlayerLabels {
   playlist: Label;
   /** The player's accessible name when the video has no title. */
   player: Label;
+  /** Captions menu entry that turns them off (when a video has several tracks). */
+  captionsOff: Label;
+  airplay: Label;
+  /** Clicking the time switches between elapsed and remaining. */
+  remaining: Label;
+  /** Shown over the video when it cannot be played. */
+  error: Label;
+  /** The link under the error, to the file itself. */
+  openFile: Label;
   /** Settings rows (playerSettings). */
   defaultSpeed: Label;
   defaultVolume: Label;
@@ -114,6 +123,11 @@ export const PLAYER_LABELS: Readonly<PlayerLabels> = {
   exitFullscreen: 'Exit fullscreen (f)',
   playlist: 'Playlist',
   player: 'Video player',
+  captionsOff: 'Off',
+  airplay: 'AirPlay',
+  remaining: 'Show remaining time',
+  error: 'This video cannot be played here.',
+  openFile: 'Open the file',
   defaultSpeed: 'Default speed',
   defaultVolume: 'Default volume',
   autoplay: 'Play automatically',

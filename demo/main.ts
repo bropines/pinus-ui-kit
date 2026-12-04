@@ -496,10 +496,18 @@ function playerBlock(): HTMLElement {
   const status = el('p', { className: 'demo-muted', textContent: 'Recording two sample clips in the browser…' });
   const slot = el('div', {});
   const settings = el('div', { className: 'uik-ui-stack' }, playerSettings({ store }));
+  // Sample captions in two languages for the first clip (the CC button opens the language menu)
+  const vtt = (first: string, second: string) =>
+    URL.createObjectURL(new Blob([`WEBVTT\n\n00:00.000 --> 00:04.000\n${first}\n\n00:04.000 --> 00:08.000\n${second}\n`], { type: 'text/vtt' }));
+  const captionsUrl = vtt('Captions: the first half', 'Captions: the second half');
+  const captionsRu = vtt('Субтитры: первая половина', 'Субтитры: вторая половина');
   void Promise.all([recordClip(8, 200, 'Clip one'), recordClip(6, 320, 'Clip two')])
     .then(([a, b]) => {
       const player = videoPlayer({
-        playlist: [{ src: a, title: 'Clip one (8 s)' }, { src: b, title: 'Clip two (6 s)' }],
+        playlist: [
+          { src: a, title: 'Clip one (8 s)', tracks: [{ src: captionsUrl, srclang: 'en', label: 'English', default: true }, { src: captionsRu, srclang: 'ru', label: 'Русский' }] },
+          { src: b, title: 'Clip two (6 s)' },
+        ],
         store,
       });
       slot.replaceChildren(player.element);
