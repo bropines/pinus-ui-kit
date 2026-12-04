@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.7.1
+npm i -D github:bropines/pinus-ui-kit#v0.8.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -407,6 +407,31 @@ const off = playerGestures(plyr.elements.container, {
 ```
 
 The helpers are exported too: `isHls`, `isDash`, `playsNatively`, `formatTime`, `seekTo`, `seekBy`, `seekWindow` (live streams included), `bufferedEnd`, `sideOf`, `toggleFullscreen`, and `readPlayerPrefs` / `writePlayerPref`.
+
+## Material You (M3 Expressive)
+
+A skin restyles the kit's own markup, so the same `button()`, `switchControl()` and `progress()` calls draw Material 3 Expressive. What it changes:
+
+- buttons become pills that morph into rounded squares while pressed;
+- `variant: 'secondary'` becomes a tonal button;
+- the switch gets an outlined track, and its thumb grows and shows a check;
+- the slider gets a thick track and a bar handle;
+- progress becomes the wavy line, then a gap, the flat rest of the track and a stop dot;
+- fields are outlined, surfaces use M3's containers and radii, and the motion uses M3's springs.
+
+The colours come from one seed. `materialScheme` builds tonal palettes, where tone is CIELAB L* as in M3's HCT, and from them every role for light and dark: primary, containers, surfaces, outline, inverse. The baseline seed `#6750a4` gives Google's baseline scheme to within a few RGB steps.
+
+```ts
+setKitSkin('material');                                  // the kit host: dialogs, popovers, toasts
+applySkin(scope, 'material');                            // a light-DOM .<prefix>-scope
+applyMaterial(getKitHost(), seed, { dark: true });       // every kit token, plus --<prefix>-m3-<role>
+applyMaterial(scope, seed, { dark: true, variant: 'vibrant' });   // 'tonal' (default) | 'vibrant' | 'neutral'
+materialScheme('#6750a4', { dark: true }).primaryContainer;       // the roles as hex
+```
+
+The skin also works over any other theme or palette, because each M3 role falls back to a kit token. `setKitSkin(null)` and `applySkin(scope, null)` go back to the kit's own look.
+Motion `'off'`, motion `'subtle'` and the OS "reduce motion" setting still win over the skin's springs, and the wave stops.
+The skin is its own style def (`skin-material`). A project that never calls it carries none of it.
 
 ## Themes, palettes, presets
 

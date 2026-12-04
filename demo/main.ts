@@ -36,6 +36,12 @@ import {
   odometer,
   setOdometer,
   segmented,
+  applyMaterial,
+  applySkin,
+  setKitSkin,
+  materialScheme,
+  hctColor,
+  hctOf,
   sideNav,
   sideTabs,
   svgEl,
@@ -140,6 +146,10 @@ const state = {
   corner: 'br' as Corner,
   font: 'system',
   target: 'ru',
+  skin: 'kit' as 'kit' | 'material',
+  seed: '#6750a4',
+  m3variant: 'tonal' as 'tonal' | 'vibrant' | 'neutral',
+  m3dark: true,
 };
 
 const FONTS: Record<string, string> = {
@@ -193,6 +203,14 @@ body { margin: 0; }
 .demo-pm { display: flex; align-items: flex-start; gap: 2px; }
 .demo-skel { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .demo-skel .uik-ui-skeleton { display: block; }
+.demo-seed { width: 28px; height: 28px; padding: 0; border: 2px solid var(--uik-border); border-radius: 50%; background: var(--seed); cursor: pointer; }
+.demo-seed:hover { scale: 1.1; }
+.demo-tones { display: flex; flex-direction: column; gap: 8px; }
+.demo-tone-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px; }
+.demo-tone-strip { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); border-radius: 10px; overflow: hidden; }
+.demo-tone { display: grid; place-items: center; height: 32px; font-size: 10px; font-variant-numeric: tabular-nums; }
+.demo-roles { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-role { padding: 10px 14px; border-radius: 12px; font-size: 12px; font-weight: 500; }
 .demo-grid--single { grid-template-columns: minmax(0, 1fr); }
 .demo-tabs { height: 100vh; height: 100dvh; }
 .demo-tabs > .uik-ui-sidetabs__body > .uik-ui-sidetabs__panels { padding: 24px 28px 64px; }
@@ -250,7 +268,27 @@ function paint(node: HTMLElement, theme: string): void {
   node.style.setProperty('--uik-font', FONTS[state.font] ?? FONTS['system'] ?? 'system-ui');
 }
 
+function paintMaterial(node: HTMLElement): void {
+  applyMaterial(node, state.seed, { dark: state.m3dark, variant: state.m3variant });
+  applyAccent(node, null);
+  node.style.removeProperty('--uik-radius');
+  node.style.removeProperty('--uik-font');
+  node.dataset['theme'] = state.m3dark ? 'dark' : 'light';
+}
+
 function applyTheme(): void {
+  if (state.skin === 'material') {
+    paintMaterial(scope);
+    applySkin(scope, 'material');
+    const host = getKitHost();
+    setKitTheme(state.m3dark ? 'dark' : 'light');
+    paintMaterial(host);
+    setKitSkin('material');
+    refreshers.forEach((fn) => fn());
+    return;
+  }
+  applySkin(scope, null);
+  setKitSkin(null);
   paint(scope, state.theme);
   // Overlays (dialogs, popovers, toasts) live in the kit shadow root: paint its host too
   const host = getKitHost();
@@ -957,10 +995,125 @@ function settingsTree(): SideNavNode[] {
   ];
 }
 
+// ---- Material You: the M3 Expressive skin over every page, a scheme from one seed ---------------------
+
+const M3_SEEDS = ['#6750a4', '#0061a4', '#006e1c', '#984061', '#8b5000', '#006a6a', '#b3261e', '#5b5f71'];
+
+function materialPage(): HTMLElement[] {
+  const controls = el('div', { className: 'uik-ui-stack' });
+  redrawable(controls, () => [
+    field({ label: 'Skin', control: segmented({ ariaLabel: 'Skin', key: 'm3-skin', value: state.skin, options: [{ value: 'kit', label: 'Kit' }, { value: 'material', label: 'Material 3 Expressive', icon: 'sparkles' }], onChange: (v) => { state.skin = v as 'kit' | 'material'; saveM3(); applyTheme(); } }) }),
+    field({ label: 'Seed colour', description: 'Every role comes from this one colour.', control: row(
+      colorPicker({ key: 'm3-seed', value: state.seed, ariaLabel: 'Seed colour', swatches: M3_SEEDS, onInput: (hex) => { state.seed = hex; applyTheme(); }, onChange: () => saveM3() }),
+      ...M3_SEEDS.slice(0, 6).map((hex) => {
+        const b = el('button', { type: 'button', className: 'demo-seed', title: hex, ariaLabel: `Seed ${hex}` });
+        b.style.setProperty('--seed', hex);
+        b.addEventListener('click', () => { state.seed = hex; saveM3(); applyTheme(); });
+        return b;
+      })
+    ) }),
+    field({ label: 'Scheme', control: segmented({ ariaLabel: 'Scheme', key: 'm3-variant', value: state.m3variant, options: [{ value: 'tonal', label: 'Tonal spot' }, { value: 'vibrant', label: 'Vibrant' }, { value: 'neutral', label: 'Neutral' }], onChange: (v) => { state.m3variant = v as 'tonal' | 'vibrant' | 'neutral'; saveM3(); applyTheme(); } }) }),
+    field({ label: 'Mode', control: segmented({ ariaLabel: 'Mode', key: 'm3-mode', value: state.m3dark ? 'dark' : 'light', options: [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], onChange: (v) => { state.m3dark = v === 'dark'; saveM3(); applyTheme(); } }) }),
+  ]);
+
+  const strips = el('div', { className: 'demo-tones' });
+  const roles = el('div', { className: 'demo-roles' });
+  const drawPalettes = () => {
+    const src = hctOf(state.seed);
+    const hue = src?.hue ?? 300;
+    const TONES = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99, 100];
+    const rows: Array<[string, number, number]> = [['Primary', hue, 40], ['Secondary', hue, 16], ['Tertiary', (hue + 60) % 360, 26], ['Neutral', hue, 5], ['Neutral variant', hue, 9]];
+    strips.replaceChildren(...rows.map(([name, h, c]) => el('div', { className: 'demo-tone-row' }, [
+      el('span', { className: 'demo-muted', textContent: name }),
+      el('div', { className: 'demo-tone-strip' }, TONES.map((tone) => {
+        const cell = el('span', { className: 'demo-tone', textContent: String(tone), title: hctColor(h, c, tone) });
+        cell.style.setProperty('background', hctColor(h, c, tone));
+        cell.style.setProperty('color', tone > 55 ? '#000' : '#fff');
+        return cell;
+      })),
+    ])));
+    const s = materialScheme(state.seed, { dark: state.m3dark, variant: state.m3variant });
+    const pairs: Array<[string, string, string]> = [
+      ['primary', s.primary, s.onPrimary], ['primaryContainer', s.primaryContainer, s.onPrimaryContainer],
+      ['secondaryContainer', s.secondaryContainer, s.onSecondaryContainer], ['tertiaryContainer', s.tertiaryContainer, s.onTertiaryContainer],
+      ['errorContainer', s.errorContainer, s.onErrorContainer], ['surfaceContainerHigh', s.surfaceContainerHigh, s.onSurface],
+      ['inverseSurface', s.inverseSurface, s.inverseOnSurface], ['outline', s.outline, s.surface],
+    ];
+    roles.replaceChildren(...pairs.map(([name, bg, fg]) => {
+      const chip = el('span', { className: 'demo-role', textContent: name });
+      chip.style.setProperty('background', bg);
+      chip.style.setProperty('color', fg);
+      return chip;
+    }));
+  };
+  drawPalettes();
+  refreshers.push(drawPalettes);
+
+  const live = progress({ value: 35, ariaLabel: 'Downloading' });
+  let pct = 35;
+  const timer = setInterval(() => {
+    if (!live.isConnected) return;
+    pct = pct >= 100 ? 0 : pct + 5;
+    setProgress(live, pct);
+  }, 600);
+  void timer;
+  const showcase = [
+    row(button({ label: 'Filled', icon: 'check' }), button({ label: 'Tonal', variant: 'secondary' }), button({ label: 'Outlined', variant: 'outline' }), button({ label: 'Text', variant: 'ghost' })),
+    row(button({ label: 'Small', size: 'sm' }), button({ label: 'Large', size: 'lg', icon: 'sparkles' }), button({ icon: 'search', size: 'icon', ariaLabel: 'Search', variant: 'secondary' }), button({ label: 'Delete', variant: 'destructive' })),
+    row(switchControl({ checked: true, ariaLabel: 'On' }), switchControl({ checked: false, ariaLabel: 'Off' }), checkbox({ checked: true }), checkbox({}), badge({ text: 'Badge' }), badge({ text: 'Tonal', variant: 'secondary' })),
+    slider({ value: 60, showValue: (v) => `${v}%` }),
+    live,
+    progress({ value: null, ariaLabel: 'Working' }),
+    segmented({ ariaLabel: 'Range', options: ['Day', 'Week', 'Month', 'Year'], value: 'Week', fullWidth: true }),
+    tabs({ ariaLabel: 'Tabs', items: [{ value: 'a', label: 'Flights', icon: 'play', content: '' }, { value: 'b', label: 'Trips', icon: 'layers', content: '' }, { value: 'c', label: 'Explore', icon: 'search', content: '' }] }),
+    field({ label: 'Text field', control: input({ placeholder: 'Outlined, 2px on focus' }) }),
+    row(button({ label: 'Snackbar', variant: 'outline', onClick: () => toast({ title: 'Photo archived', action: { label: 'Undo', onClick: () => {} } }) }), button({ label: 'Dialog', variant: 'outline', onClick: () => { const d = dialog({ title: 'Reset settings?', description: 'Everything goes back to the defaults.', footer: [button({ label: 'Cancel', variant: 'ghost', onClick: () => d.close() }), button({ label: 'Reset', variant: 'ghost', onClick: () => d.close() })] }); d.open(); } })),
+  ];
+  return [
+    block('Material You', [controls], `setKitSkin('material')                         // dialogs, popovers, toasts in the kit root
+applySkin(scope, 'material')                     // a light-DOM .uik-scope
+applyMaterial(getKitHost(), '#6750a4', { dark: true, variant: 'tonal' })
+applyMaterial(scope, seed, { dark, variant })    // every kit token + --uik-m3-<role>
+materialScheme(seed, { dark })                   // the M3 roles as hex`),
+    block('M3 Expressive components', showcase, `// the same calls as always: the skin restyles them
+button({ label: 'Tonal', variant: 'secondary' })   // filled / tonal / outlined / text; pills that morph when pressed
+switchControl({ checked: true })                  // outlined track, thumb grows and shows a check
+progress({ value: 35 })                           // the wavy line, a gap and a stop dot`),
+    (() => {
+      const node = block('Tonal palettes and roles', [strips, roles], `tonalPalette(hue, chroma)(tone)   // tone = L*, as in M3's HCT
+hctOf('#6750a4')                   // { hue, chroma, tone }`);
+      node.classList.add('demo-wide');
+      return node;
+    })(),
+  ];
+}
+
+const M3_KEY = 'pinus-demo-m3';
+function saveM3(): void {
+  try {
+    localStorage.setItem(M3_KEY, JSON.stringify({ skin: state.skin, seed: state.seed, variant: state.m3variant, dark: state.m3dark }));
+  } catch {
+    /* private mode */
+  }
+}
+function loadM3(): void {
+  try {
+    const saved = JSON.parse(localStorage.getItem(M3_KEY) ?? 'null') as { skin?: string; seed?: string; variant?: string; dark?: boolean } | null;
+    if (!saved) return;
+    if (saved.skin === 'material' || saved.skin === 'kit') state.skin = saved.skin;
+    if (saved.seed) state.seed = saved.seed;
+    if (saved.variant === 'tonal' || saved.variant === 'vibrant' || saved.variant === 'neutral') state.m3variant = saved.variant;
+    if (typeof saved.dark === 'boolean') state.m3dark = saved.dark;
+  } catch {
+    /* ignore */
+  }
+}
+
 // ---- the page: side tabs over every section --------------------------------------------------------
 
 function start(): void {
   ensureKit();
+  loadM3();
   scope = kitScope([], { className: 'demo' });
   document.body.append(scope);
   const pages = components();
@@ -980,6 +1133,7 @@ function start(): void {
     { type: 'group', label: 'Start', items: [
       { value: 'settings', label: 'Settings pattern', icon: 'sliders', content: () => [el('p', { className: 'demo-lead', textContent: STRINGS[lang].lead }), sections.settings] },
       { value: 'themes', label: 'Themes', icon: 'droplet', content: page('The same components in four themes, painted per scope.', () => sections.themes) },
+      { value: 'material', label: 'Material You', icon: 'sparkles', badge: 'M3', content: page('Material 3 Expressive: a skin over every component, and a whole colour scheme from one seed. Turn it on and walk the other pages.', materialPage) },
       { value: 'previews', label: 'Theme previews', icon: 'eye', content: page('A mini page per theme, and hold the eye to see the real page in it.', themePreviewBlock) },
     ] },
     { type: 'group', label: 'Components', items: [

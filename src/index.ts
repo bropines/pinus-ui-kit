@@ -82,3 +82,6 @@ export { numberStepper, getStepperValue, setStepperValue, type NumberStepperOpti
 export { type SwitchLook } from './primitives/switchLooks.styles';
 export { sideNav, type SideNavOptions, type SideNavHandle, type SideNavNode, type SideNavItem, type SideNavGroup, type SideNavSeparator, type SideNavLook } from './primitives/sideNav';
 export { sideTabs, type SideTabsOptions, type SideTabsHandle } from './primitives/sideTabs';
+export { materialScheme, materialTokens, applyMaterial, tonalPalette, hctColor, hctOf, type MaterialScheme, type MaterialSchemeOptions, type TonalPalette } from './theme/material';
+export { setKitSkin, applySkin, type KitSkin } from './theme/skin';
+export { materialSkinStyles } from './theme/material.styles';

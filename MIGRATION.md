@@ -3,10 +3,15 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.7.1
+npm i -D github:bropines/pinus-ui-kit#v0.8.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
+
+## Changes in 0.8.0 (every project)
+
+- **New:** the Material 3 Expressive skin (`setKitSkin`, `applySkin`) and the M3 colour scheme from a seed (`materialScheme`, `materialTokens`, `applyMaterial`, `tonalPalette`, `hctColor`, `hctOf`). Nothing changes until a project calls them.
+- A project could offer "Material You" as a theme choice: call `setKitSkin('material')` and `applyMaterial(host, accent, { dark })` with the user's accent as the seed.
 
 ## Changes in 0.7.0 (every project)
 
@@ -18,7 +23,7 @@ If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https
 
 ## The rename (0.3.0)
 
-The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.7.1` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
+The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.8.0` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
 
 ## kemono-download-button (prefix `kdl`)
 

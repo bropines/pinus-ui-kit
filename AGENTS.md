@@ -30,7 +30,7 @@ src/primitives/  one component per file + its <name>.styles.ts
 src/motion/      motion tokens (M), setKitMotion, exit (closed overlays linger), one *-motion def per component
 src/primitives/  (also) sideNav + sideTabs (side navigation), switchLooks.styles (the looks of every sliding pill)
 src/settings/    tiles, rows, colour picker, swatches, live preview, schematics, page mock + hold-to-peek (theme pickers)
-src/theme/       palettes, colour maths, backdrop
+src/theme/       palettes, colour maths, backdrop; material (M3 scheme from a seed), material.styles (the M3 Expressive skin), skin (setKitSkin / applySkin)
 src/viewer/      zoomCanvas + lightbox (image viewer), viewMath, frames
 src/player/      videoPlayer, playerGestures, prefs + labels, playerSettings, media helpers, icons
 demo/            the demo page (GitHub Pages: https://bropines.github.io/pinus-ui-kit/), runs under a strict CSP
@@ -61,7 +61,7 @@ test/            vitest + happy-dom
 ## Adding a component
 
 1. Create `src/primitives/<name>.ts` (or the module's folder) and `<name>.styles.ts` with `defineStyles('<id>', <order>, css({...}))`. Call `useStyles(...)` inside the component function, so the CSS loads only when the component is drawn.
-2. **Style order** decides the cascade: tokens 10–19, base 20, primitives 100–380 in steps of 10 (switch-looks 325, side-nav 370, side-tabs 380), settings 400–459 (page-mock 452, peek 454), viewer 460–465, player 470–475. A component's motion def is its order + 5 (`button` 100 → `button-motion` 105). Take the next free slot.
+2. **Style order** decides the cascade: tokens 10–19, base 20, primitives 100–380 in steps of 10 (switch-looks 325, side-nav 370, side-tabs 380), settings 400–459 (page-mock 452, peek 454), viewer 460–465, player 470–475, skins 480+ (skin-material 480). A component's motion def is its order + 5 (`button` 100 → `button-motion` 105). Take the next free slot.
 3. Export the component and its option and handle types from `src/index.ts`.
 4. Add a demo block in `demo/main.ts` that shows every state.
 5. Document it in README.md: a line in "Components", or its own section if it is a module.
@@ -77,6 +77,14 @@ Options objects take labels as `Label` (a string or a factory, for locale change
 - `setKitMotion('full' | 'subtle' | 'off')` sets `data-motion` on the host. JS-driven motion asks `motionLevel(node)`. The OS "reduce motion" setting always counts as off.
 - Animate only `transform`, `opacity`, `scale` and `filter`; never animate width, height, top or left. One motion def per component, kept apart from the classic def.
 - **Closing overlays linger:** popovers, dialogs and sheets stay in the DOM for about 160 ms with `data-state="closed"` while they animate out (`src/motion/exit.ts`). Code that looks for open overlays must check `data-state`.
+
+## Skins
+
+- A skin is one style def whose every rule starts at a skin root: `:host([data-skin="x"])` or `.P-scope[data-skin="x"]`. `test/material.test.ts` checks that no selector escapes. Use the `rule()` helper in `theme/material.styles.ts` and never write a top-level comma in its selector (use `:is()`).
+- Skin colours read `--P-m3-<role>` and fall back to kit tokens, so a skin works over any theme.
+- A skin must not undo motion off or subtle: its easing and duration overrides sit behind `:not([data-motion="off"]):not([data-motion="subtle"])` and `prefers-reduced-motion: no-preference`.
+- The Material skin animates `border-radius` on buttons (M3 Expressive shape morph). It is paint only, and it is the one exception to "transform, opacity, scale, filter".
+- The wavy progress is a mask of radial gradients, not an SVG or a data: URL, because CSP can block those in masks.
 
 ## Sliding pills
 
