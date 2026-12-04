@@ -155,5 +155,9 @@ describe('peekButton', () => {
     const css = usedCss();
     expect(css).toContain(':host([data-peek])');
     expect(css).toContain('.kdl-ui-peek-hint');
+    // The hint wraps inside a phone screen instead of running off both sides
+    const rule = css.slice(css.indexOf('.kdl-ui-peek-hint'));
+    expect(rule.slice(0, rule.indexOf('}')).replace(/\s/g, '')).toContain('max-width:calc(100vw-24px)');
+    expect(rule.slice(0, rule.indexOf('}'))).not.toContain('nowrap');
   });
 });
