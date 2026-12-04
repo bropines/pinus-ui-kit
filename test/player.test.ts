@@ -99,6 +99,25 @@ describe('videoPlayer', () => {
     expect(selected).toHaveBeenCalledWith(1, { src: 'b.mp4' }, player);
   });
 
+  it('keeps the clicked item in the document while its click bubbles', () => {
+    player = kit.videoPlayer({ playlist: ['a.mp4', 'b.mp4'] });
+    document.body.append(player.element);
+    const before = [...player.element.querySelectorAll<HTMLButtonElement>('.kdl-ui-player__item')];
+    let connected: boolean | null = null;
+    const seen = (e: Event) => (connected = (e.target as Element).isConnected && (e.target as Element).parentNode !== null);
+    document.addEventListener('click', seen);
+    before[1]?.click();
+    document.removeEventListener('click', seen);
+    expect(connected).toBe(true);
+    const after = [...player.element.querySelectorAll('.kdl-ui-player__item')];
+    expect(after).toEqual(before);
+    expect(after[1]?.classList.contains('kdl-ui-player__item--active')).toBe(true);
+    expect(after[1]?.getAttribute('aria-selected')).toBe('true');
+    expect(after[0]?.getAttribute('aria-selected')).toBe('false');
+    player.setPlaylist(['c.mp4', 'd.mp4', 'e.mp4']);
+    expect(player.element.querySelectorAll('.kdl-ui-player__item')).toHaveLength(3);
+  });
+
   it('remembers rate, loop and volume in the store and starts with them', () => {
     const store = memoryStore();
     player = kit.videoPlayer({ source: 'a.mp4', store });

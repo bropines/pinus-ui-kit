@@ -365,7 +365,19 @@ export function videoPlayer(options: VideoPlayerOptions = {}): VideoPlayerHandle
     listBtn.setAttribute('aria-expanded', String(open));
   }
   const listId = uid(`${P}-ui-player-list`);
+  // The items are rebuilt only for a new playlist. Selecting one updates them in place: the clicked
+  // button must stay in the document while its click still bubbles to the page's own handlers.
+  let drawnFor: typeof playlist | null = null;
   function drawList(): void {
+    if (drawnFor === playlist && listPanel.children.length === playlist.length) {
+      [...listPanel.children].forEach((item, i) => {
+        item.classList.toggle(`${P}-ui-player__item--active`, i === index);
+        item.setAttribute('aria-selected', String(i === index));
+      });
+      setListOpen(listOpen);
+      return;
+    }
+    drawnFor = playlist;
     listPanel.replaceChildren(
       ...playlist.map((source, i) => {
         const item = el('button', { type: 'button', className: cx(`${P}-ui-player__item`, i === index && `${P}-ui-player__item--active`), id: `${listId}-${i}` }, [
