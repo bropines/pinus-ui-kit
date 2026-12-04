@@ -25,8 +25,12 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/userscript-ui-kit#v0.1.0
+npm i -D github:bropines/userscript-ui-kit#v0.1.1
 ```
+
+npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/userscript-ui-kit.git#…`.
+A CI runner without an SSH key then fails on `npm ci`. Change it to `git+https://github.com/bropines/userscript-ui-kit.git#…`
+(the commit hash stays), or run `git config --global url."https://github.com/".insteadOf ssh://git@github.com/` in the CI job before `npm ci`.
 
 The package ships readable TypeScript (`exports` → `src/index.ts`), so it bundles unminified into the userscript.
 It typechecks under the strictest flags the projects use: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,

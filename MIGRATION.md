@@ -3,8 +3,10 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/userscript-ui-kit#v0.1.0
+npm i -D github:bropines/userscript-ui-kit#v0.1.1
 ```
+
+If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
 
 ## kemono-download-button (prefix `kdl`)
 
@@ -22,7 +24,7 @@ With prefix `kdl`, the classic CSS equals the current kit byte for byte, and so 
 2. Replace imports from `../kit` (or `src/ui/kit`) with `'userscript-ui-kit'`. The names are the same, except for these:
    - `KIT_ROOT_ID` becomes `kitRootId()`.
    - `kitStyles` and `lightDomKitStyles` become functions: `kitStyles()`, `lightDomKitStyles()`.
-   - `KIT_DARK_TOKENS` becomes `kitDarkTokens()`. `kitIconTokens(onPrimary, muted)` is unchanged.
+   - `KIT_DARK_TOKENS` becomes `kitDarkTokens()`. It returns the `--kdl-*` variables only, without `colorScheme: dark`; set `color-scheme` yourself if you relied on it. `kitIconTokens(onPrimary, muted)` is unchanged.
    - `kitIcon` comes from the package and uses your registry through `icons`.
 3. `ensureKit()` keeps the `<style id="kdl-kit-styles">` first in `<head>`. To mark it with `keepInHead`, pass `ensureKit({ onStyleElement: keepInHead })`.
    On a CSP page that blocks it, the kit switches to an adopted sheet by itself.

@@ -49,6 +49,22 @@ describe('source rules', () => {
     expect(fixed).toEqual([]);
   });
 
+  it('no doc placeholder (<prefix>, <p>) left in code, only in comments', () => {
+    const hits = sources.filter((s) => /<prefix>|<p>-/.test(s.text)).map((s) => s.path);
+    expect(hits).toEqual([]);
+  });
+
+  it('__P__ appears only in CSS sources that go through renderCss', () => {
+    const cssSources = /(?:\.styles\.ts|[\\/]tokens\.ts|[\\/]coreStyles\.ts|[\\/]core[\\/](?:css|lightCss)\.ts|[\\/]theme[\\/]palette\.ts)$/;
+    const hits = sources.filter((s) => s.text.includes('__P__') && !cssSources.test(s.path)).map((s) => s.path);
+    expect(hits).toEqual([]);
+  });
+
+  it('DOM selector and class APIs never get a placeholder', () => {
+    const api = /(?:querySelector(?:All)?|closest|matches|getElementById|classList\.\w+|className\s*[:=])\s*(?:<[^>]*>)?\(?\s*[`'"][^`'"]*(?:__P__|<prefix>|<p>)/;
+    expect(sources.filter((s) => api.test(s.text)).map((s) => s.path)).toEqual([]);
+  });
+
   it('no module touches the DOM at load time (top-level document/window calls)', () => {
     const topLevel = /^(?:document|window)\.[\w.]+\(/m;
     expect(sources.filter((s) => topLevel.test(s.text)).map((s) => s.path)).toEqual([]);

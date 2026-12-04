@@ -85,12 +85,12 @@ const withPrefix = (vars: Record<string, string>, prefix: string): Record<string
   return out;
 };
 
-/** The palette of a theme as CSS variables, for code that maps them onto non-kit markup. */
+/** The palette of a theme as CSS variables (variables only, no `colorScheme`), for code that maps them onto non-kit markup. */
 export function kitThemeTokens(theme: KitTheme, prefix: string = P): Readonly<Record<string, string>> {
   return withPrefix(theme === 'light' ? light : dark, prefix);
 }
 
-/** The dark palette (what Kemono called KIT_DARK_TOKENS). */
+/** The dark palette (what Kemono called KIT_DARK_TOKENS): CSS variables only, without `colorScheme: dark`. */
 export function kitDarkTokens(prefix: string = P): Readonly<Record<string, string>> {
   return kitThemeTokens('dark', prefix);
 }

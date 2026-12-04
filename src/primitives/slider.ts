@@ -23,7 +23,7 @@ export interface SliderOptions {
 const syncers = new WeakMap<HTMLInputElement, () => void>();
 
 const rangeOf = (node: HTMLElement): HTMLInputElement | null =>
-  node instanceof HTMLInputElement ? node : node.querySelector<HTMLInputElement>(`.<prefix>-ui-slider__input`);
+  node instanceof HTMLInputElement ? node : node.querySelector<HTMLInputElement>(`.${P}-ui-slider__input`);
 
 /** Native range input with a filled track. Returns a wrapper; the input is `.<prefix>-ui-slider__input`. */
 export function slider(options: SliderOptions = {}): HTMLDivElement {

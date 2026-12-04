@@ -330,3 +330,18 @@ describe('a project root of its own (configureKit({ root }))', () => {
     projectHost.remove();
   });
 });
+
+describe('slider through its wrapper', () => {
+  it('finds the input by the prefixed class (kdl), reads and sets the value', () => {
+    kit.configureKit({ prefix: 'kdl' });
+    try {
+      const wrap = kit.slider({ min: 0, max: 10, value: 3 });
+      expect(wrap.querySelector('input.kdl-ui-slider__input')).not.toBeNull();
+      expect(kit.getSliderValue(wrap)).toBe(3);
+      kit.setSliderValue(wrap, 7);
+      expect(kit.getSliderValue(wrap)).toBe(7);
+    } finally {
+      kit.configureKit({ prefix: 'lt' });
+    }
+  });
+});
