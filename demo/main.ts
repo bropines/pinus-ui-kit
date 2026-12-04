@@ -192,6 +192,7 @@ body { margin: 0; }
 .demo-pm { display: flex; align-items: flex-start; gap: 2px; }
 .demo-skel { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .demo-skel .uik-ui-skeleton { display: block; }
+.demo-grid--single { grid-template-columns: minmax(0, 1fr); }
 .demo-tabs { height: 100vh; height: 100dvh; }
 .demo-tabs > .uik-ui-sidetabs__body > .uik-ui-sidetabs__panels { padding: 24px 28px 64px; }
 .demo-tabs .uik-ui-sidetabs__panel { max-width: 1120px; }
@@ -960,7 +961,9 @@ function start(): void {
   const sections = settingsSection();
   const page = (lead: string, content: () => HTMLElement | HTMLElement[]) => () => {
     const nodes = content();
-    return [el('p', { className: 'demo-lead', textContent: lead }), el('div', { className: 'demo-grid' }, Array.isArray(nodes) ? nodes : [nodes])];
+    const list = Array.isArray(nodes) ? nodes : [nodes];
+    // One block takes the whole width: its content (a row of previews, a player) lays out across it
+    return [el('p', { className: 'demo-lead', textContent: lead }), el('div', { className: list.length === 1 ? 'demo-grid demo-grid--single' : 'demo-grid' }, list)];
   };
   const header = el('div', { className: 'demo-brand' });
   redrawable(header, () => [
