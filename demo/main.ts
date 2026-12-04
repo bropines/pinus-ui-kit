@@ -204,7 +204,10 @@ body { margin: 0; }
 .demo-navs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .demo-nav-box { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--uik-border); border-radius: calc(var(--uik-radius) + 4px); background: var(--uik-card); }
 .demo-nav-rail { align-self: flex-start; }
-.demo-dialog-tabs { height: min(460px, 62vh); overflow: hidden; border: 1px solid var(--uik-border); border-radius: var(--uik-radius); }
+/* Side tabs run to the dialog edges: no second frame, no empty strip under them */
+.demo-settings-dialog [role="dialog"] { overflow: hidden; }
+.demo-settings-dialog .uik-ui-dialog__body { overflow: hidden; margin: 0 -24px -24px; padding: 0; border-top: 1px solid var(--uik-border); }
+.demo-dialog-tabs { height: min(460px, 62vh); }
 .demo-dialog-tabs > .uik-ui-sidetabs { height: 100%; }
 @media (max-width: 640px) { .demo-tabs > .uik-ui-sidetabs__body > .uik-ui-sidetabs__panels { padding: 12px 12px 48px; } }
 `
@@ -906,6 +909,7 @@ function navigationPage(): HTMLElement[] {
         title: 'Settings',
         description: 'Side tabs inside a dialog: make the window narrow and the nav folds behind a menu.',
         size: 'xl',
+        className: 'demo-settings-dialog',
         content: () => [el('div', { className: 'demo-dialog-tabs' }, [sideTabs({ ariaLabel: 'Settings', titles: true, variant: 'pill', items: settingsTree() }).element])],
       });
       d.open();
