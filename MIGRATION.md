@@ -3,10 +3,14 @@
 Each project replaces its `src/ui/kit` copy with the package. Install it the same way everywhere:
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.8.1
+npm i -D github:bropines/pinus-ui-kit#v0.9.0
 ```
 
 If the lock file records `git+ssh://git@github.com/…`, switch it to `git+https://github.com/…` so `npm ci` works on CI without an SSH key (see README, Install).
+
+## Changes in 0.9.0
+
+`progress({ shape: 'circle', size })` draws a ring; `setProgress()` fills it like a bar (null spins). The Material skin draws it as M3's wavy circle. Nothing to change in projects.
 
 ## Changes in 0.8.1
 
@@ -27,7 +31,7 @@ The Material skin's motion now uses M3 Expressive's real springs, and its wavy p
 
 ## The rename (0.3.0)
 
-The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.8.1` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
+The package is now `pinus-ui-kit` (repo `bropines/pinus-ui-kit`; the old URLs redirect). Change the dependency to `github:bropines/pinus-ui-kit#v0.9.0` and replace `'userscript-ui-kit'` with `'pinus-ui-kit'` in imports.
 
 ## kemono-download-button (prefix `kdl`)
 

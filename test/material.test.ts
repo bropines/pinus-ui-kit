@@ -142,3 +142,29 @@ describe('Material skin', () => {
     expect(kit.materialSkinStyles.css).toContain('prefers-reduced-motion: no-preference');
   });
 });
+
+describe('Ring progress', () => {
+  it('draws a ring that setProgress fills, with a gap for the Material track', () => {
+    const ring = kit.progress({ shape: 'circle', value: 25, size: 56, ariaLabel: 'Ring' });
+    expect(ring.classList.contains('kdl-ui-progress--circle')).toBe(true);
+    expect(ring.querySelector('svg.kdl-ui-progress__ring')).not.toBeNull();
+    expect(ring.querySelector('.kdl-ui-progress__wave')?.getAttribute('d')).toMatch(/^M[\d. L]+$/);
+    expect(ring.style.getPropertyValue('--kdl-ui-ring-size')).toBe('56px');
+    expect(ring.style.getPropertyValue('--kdl-ui-arc')).toBe('25.00 100');
+    const rest = parseFloat(ring.style.getPropertyValue('--kdl-ui-rest'));
+    expect(rest).toBeGreaterThan(60);
+    expect(rest).toBeLessThan(75);
+    kit.setProgress(ring, 100);
+    expect(ring.dataset['state']).toBe('complete');
+    expect(ring.style.getPropertyValue('--kdl-ui-rest')).toBe('0.00 100');
+    kit.setProgress(ring, null);
+    expect(ring.dataset['state']).toBe('indeterminate');
+    expect(usedCss()).toContain('kdl-ui-ring-dash');
+  });
+
+  it('the Material skin keeps bar rules off the ring', () => {
+    const css = kit.materialSkinStyles.css;
+    expect(css).toContain('.__P__-ui-progress:not(.__P__-ui-progress--circle)');
+    expect(css).toContain('.__P__-ui-progress.__P__-ui-progress--circle .__P__-ui-progress__wave');
+  });
+});

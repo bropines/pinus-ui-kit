@@ -88,6 +88,7 @@ import {
   type PaletteBase,
   type Shape,
 } from '../src/index';
+import { createPage } from './create';
 
 // ---- strings: a tiny two-language table, so the locale switch has something to redraw ----------
 
@@ -139,8 +140,12 @@ configureKit({
 // ---- state ---------------------------------------------------------------------------------------
 
 type Corner = 'tl' | 'tr' | 'bl' | 'br';
+type Mode = 'system' | 'light' | 'dark';
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+/** Whether the demo is dark now: the picked mode, or the OS for 'system'. */
+const isDark = (mode: Mode = state.mode) => (mode === 'system' ? systemDark.matches : mode === 'dark');
 const state = {
-  theme: 'dark' as string,
+  theme: 'system' as string,
   accent: null as string | null,
   radius: 8,
   corner: 'br' as Corner,
@@ -149,7 +154,7 @@ const state = {
   skin: 'kit' as 'kit' | 'material',
   seed: '#6750a4',
   m3variant: 'tonal' as 'tonal' | 'vibrant' | 'neutral',
-  m3dark: true,
+  mode: 'system' as Mode,
 };
 
 const FONTS: Record<string, string> = {
@@ -164,7 +169,8 @@ const FONTS: Record<string, string> = {
 addKitStyles(
   'demo',
   String.raw`
-:root { background: var(--uik-background, #09090b); }
+:root { background: #ffffff; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { background: #09090b; } }
 body { margin: 0; }
 .demo { min-height: 100vh; background: var(--uik-background); color: var(--uik-foreground); font-family: var(--uik-font); }
 .demo-wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; display: flex; flex-direction: column; gap: 20px; }
@@ -215,6 +221,7 @@ body { margin: 0; }
 .demo-tabs { height: 100vh; height: 100dvh; }
 .demo-tabs > .uik-ui-sidetabs__body > .uik-ui-sidetabs__panels { padding: 24px 28px 64px; }
 .demo-tabs .uik-ui-sidetabs__panel { max-width: 1120px; }
+.demo-tabs .uik-ui-sidetabs__panel:has(.demo-create) { max-width: none; }
 .demo-brand { display: flex; flex-direction: column; gap: 2px; padding: 2px 10px 6px; }
 .demo-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--uik-primary); color: var(--uik-primary-foreground); font-size: 15px; font-weight: 800; }
 .demo-brand b { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
@@ -269,17 +276,17 @@ function paint(node: HTMLElement, theme: string): void {
 }
 
 function paintMaterial(node: HTMLElement): void {
-  applyMaterial(node, state.seed, { dark: state.m3dark, variant: state.m3variant });
+  applyMaterial(node, state.seed, { dark: isDark(), variant: state.m3variant });
   applyAccent(node, null);
   node.style.removeProperty('--uik-radius');
   node.style.removeProperty('--uik-font');
-  node.dataset['theme'] = state.m3dark ? 'dark' : 'light';
+  node.dataset['theme'] = isDark() ? 'dark' : 'light';
 }
 
 /** One light/dark switch for the demo: the Material mode, and the kit theme unless a preset is picked. */
-function setMode(dark: boolean): void {
-  state.m3dark = dark;
-  if (!state.theme.startsWith('preset:')) state.theme = dark ? 'dark' : 'light';
+function setMode(mode: Mode): void {
+  state.mode = mode;
+  if (!state.theme.startsWith('preset:')) state.theme = mode;
 }
 
 function applyTheme(): void {
@@ -287,7 +294,7 @@ function applyTheme(): void {
     paintMaterial(scope);
     applySkin(scope, 'material');
     const host = getKitHost();
-    setKitTheme(state.m3dark ? 'dark' : 'light');
+    setKitTheme(isDark() ? 'dark' : 'light');
     paintMaterial(host);
     setKitSkin('material');
     refreshers.forEach((fn) => fn());
@@ -381,7 +388,7 @@ function settingsForm(): Child[] {
       value: state.theme,
       onChange: (v) => {
         state.theme = v;
-        if (v === 'dark' || v === 'light') state.m3dark = v === 'dark';
+        if (v === 'dark' || v === 'light' || v === 'system') state.mode = v;
         applyTheme();
       },
       options: [
@@ -707,10 +714,12 @@ function components(): Record<string, Page> {
     }, 1200);
   });
   const bar = progress({ value: 30, ariaLabel: 'Progress' });
+  const ringBar = progress({ shape: 'circle', value: 30, ariaLabel: 'Progress ring' });
   let pct = 30;
   setInterval(() => {
     pct = (pct + 7) % 110;
     setProgress(bar, pct > 100 ? null : pct);
+    setProgress(ringBar, pct > 100 ? null : pct);
   }, 700);
   const email = input({ type: 'email', placeholder: 'name@example.com' });
   const emailField = field({ label: 'Email', description: 'Blur with no @ to see the error.', control: email, required: true });
@@ -771,9 +780,11 @@ combobox({ ariaLabel: 'Language', value: 'ja', options: langs.map(c => ({ value:
       field({ label: 'Switch', description: 'role="switch", setSwitch / isSwitchOn', control: switchControl({ checked: true }), orientation: 'horizontal' }),
       field({ label: 'Slider', control: slider({ value: 40, showValue: (v) => `${v}%` }) }),
       bar,
+      row(ringBar, progress({ shape: 'circle', value: null, ariaLabel: 'Loading' }), progress({ shape: 'circle', value: 66, size: 24, ariaLabel: 'Small ring' })),
     ], `switchControl({ checked: true, onChange: (on) => save(on) })
 slider({ value: 40, showValue: (v) => \`\${v}%\` })
-setProgress(bar, 62)   // null: indeterminate`),
+setProgress(bar, 62)   // null: indeterminate
+progress({ shape: 'circle', value: 30, size: 40 })   // a ring; setProgress works the same`),
     overlays: () => block('Overlays', [
       row(button({ label: 'Dialog', onClick: () => dlg.open() }), button({ label: 'Bottom sheet', variant: 'secondary', onClick: () => bottom.open() }), button({ label: 'Side sheet', variant: 'secondary', onClick: () => right.open() })),
       row(popTrigger, tipBtn),
@@ -1020,7 +1031,7 @@ function materialPage(): HTMLElement[] {
       })
     ) }),
     field({ label: 'Scheme', control: segmented({ ariaLabel: 'Scheme', key: 'm3-variant', value: state.m3variant, options: [{ value: 'tonal', label: 'Tonal spot' }, { value: 'vibrant', label: 'Vibrant' }, { value: 'neutral', label: 'Neutral' }], onChange: (v) => { state.m3variant = v as 'tonal' | 'vibrant' | 'neutral'; saveM3(); applyTheme(); } }) }),
-    field({ label: 'Mode', description: 'Light or dark for both skins.', control: segmented({ ariaLabel: 'Mode', key: 'm3-mode', value: state.m3dark ? 'dark' : 'light', options: [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], onChange: (v) => { setMode(v === 'dark'); saveM3(); applyTheme(); } }) }),
+    field({ label: 'Mode', description: 'For both skins; System follows the OS.', control: segmented({ ariaLabel: 'Mode', key: 'm3-mode', value: state.mode, options: [{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], onChange: (v) => { setMode(v as Mode); saveM3(); applyTheme(); } }) }),
   ]);
 
   const strips = el('div', { className: 'demo-tones' });
@@ -1039,7 +1050,7 @@ function materialPage(): HTMLElement[] {
         return cell;
       })),
     ])));
-    const s = materialScheme(state.seed, { dark: state.m3dark, variant: state.m3variant });
+    const s = materialScheme(state.seed, { dark: isDark(), variant: state.m3variant });
     const pairs: Array<[string, string, string]> = [
       ['primary', s.primary, s.onPrimary], ['primaryContainer', s.primaryContainer, s.onPrimaryContainer],
       ['secondaryContainer', s.secondaryContainer, s.onSecondaryContainer], ['tertiaryContainer', s.tertiaryContainer, s.onTertiaryContainer],
@@ -1057,11 +1068,13 @@ function materialPage(): HTMLElement[] {
   refreshers.push(drawPalettes);
 
   const live = progress({ value: 35, ariaLabel: 'Downloading' });
+  const liveRing = progress({ shape: 'circle', value: 35, ariaLabel: 'Downloading' });
   let pct = 35;
   const timer = setInterval(() => {
     if (!live.isConnected) return;
     pct = pct >= 100 ? 0 : pct + 5;
     setProgress(live, pct);
+    setProgress(liveRing, pct);
   }, 600);
   void timer;
   const showcase = [
@@ -1071,6 +1084,7 @@ function materialPage(): HTMLElement[] {
     slider({ value: 60, showValue: (v) => `${v}%` }),
     live,
     progress({ value: null, ariaLabel: 'Working' }),
+    row(liveRing, progress({ shape: 'circle', value: null, ariaLabel: 'Working' }), progress({ shape: 'circle', value: 70, size: 32, ariaLabel: 'Small' })),
     segmented({ ariaLabel: 'Range', options: ['Day', 'Week', 'Month', 'Year'], value: 'Week', fullWidth: true }),
     tabs({ ariaLabel: 'Tabs', items: [{ value: 'a', label: 'Flights', icon: 'play', content: '' }, { value: 'b', label: 'Trips', icon: 'layers', content: '' }, { value: 'c', label: 'Explore', icon: 'search', content: '' }] }),
     field({ label: 'Text field', control: input({ placeholder: 'Outlined, 2px on focus' }) }),
@@ -1085,7 +1099,8 @@ materialScheme(seed, { dark })                   // the M3 roles as hex`),
     block('M3 Expressive components', showcase, `// the same calls as always: the skin restyles them
 button({ label: 'Tonal', variant: 'secondary' })   // filled / tonal / outlined / text; pills that morph when pressed
 switchControl({ checked: true })                  // outlined track, thumb grows and shows a check
-progress({ value: 35 })                           // the wavy line, a gap and a stop dot`),
+progress({ value: 35 })                           // the wavy line, a gap and a stop dot
+progress({ shape: 'circle', value: 35 })          // the wavy ring; null spins`),
     (() => {
       const node = block('Tonal palettes and roles', [strips, roles], `tonalPalette(hue, chroma)(tone)   // tone = L*, as in M3's HCT
 hctOf('#6750a4')                   // { hue, chroma, tone }`);
@@ -1098,19 +1113,20 @@ hctOf('#6750a4')                   // { hue, chroma, tone }`);
 const M3_KEY = 'pinus-demo-m3';
 function saveM3(): void {
   try {
-    localStorage.setItem(M3_KEY, JSON.stringify({ skin: state.skin, seed: state.seed, variant: state.m3variant, dark: state.m3dark }));
+    localStorage.setItem(M3_KEY, JSON.stringify({ skin: state.skin, seed: state.seed, variant: state.m3variant, mode: state.mode }));
   } catch {
     /* private mode */
   }
 }
 function loadM3(): void {
   try {
-    const saved = JSON.parse(localStorage.getItem(M3_KEY) ?? 'null') as { skin?: string; seed?: string; variant?: string; dark?: boolean } | null;
+    const saved = JSON.parse(localStorage.getItem(M3_KEY) ?? 'null') as { skin?: string; seed?: string; variant?: string; dark?: boolean; mode?: string } | null;
     if (!saved) return;
     if (saved.skin === 'material' || saved.skin === 'kit') state.skin = saved.skin;
     if (saved.seed) state.seed = saved.seed;
     if (saved.variant === 'tonal' || saved.variant === 'vibrant' || saved.variant === 'neutral') state.m3variant = saved.variant;
-    if (typeof saved.dark === 'boolean') setMode(saved.dark);
+    if (saved.mode === 'system' || saved.mode === 'light' || saved.mode === 'dark') setMode(saved.mode);
+    else if (typeof saved.dark === 'boolean') setMode(saved.dark ? 'dark' : 'light');
   } catch {
     /* ignore */
   }
@@ -1138,6 +1154,7 @@ function start(): void {
   ]);
   const items: SideNavNode[] = [
     { type: 'group', label: 'Start', items: [
+      { value: 'create', label: 'Create', icon: 'sparkles', badge: 'new', content: page('Make a theme: style, colours, fonts and radius on the left, real cards on the right (scroll sideways). Take it away as code or a preset code.', createPage) },
       { value: 'settings', label: 'Settings pattern', icon: 'sliders', content: () => [el('p', { className: 'demo-lead', textContent: STRINGS[lang].lead }), sections.settings] },
       { value: 'themes', label: 'Themes', icon: 'droplet', content: page('The same components in four themes, painted per scope.', () => sections.themes) },
       { value: 'material', label: 'Material You', icon: 'sparkles', badge: 'M3', content: page('Material 3 Expressive: a skin over every component, and a whole colour scheme from one seed. Turn it on and walk the other pages.', materialPage) },
@@ -1178,6 +1195,10 @@ function start(): void {
   layout.element.classList.add('demo-tabs');
   scope.append(layout.element);
   applyTheme();
+  // 'system' follows the OS live (the kit theme does it in CSS; Material needs a repaint)
+  systemDark.addEventListener('change', () => {
+    if (state.mode === 'system') applyTheme();
+  });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

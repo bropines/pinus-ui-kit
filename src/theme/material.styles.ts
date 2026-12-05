@@ -139,10 +139,11 @@ const plainTabs = '.__P__-ui-tabs:not(:is(.__P__-ui-tabs--accent, .__P__-ui-tabs
 const plainNav = '.__P__-ui-nav:not(:is(.__P__-ui-nav--soft, .__P__-ui-nav--accent, .__P__-ui-nav--line))';
 
 const pillMove = [on('translate', 'default-spatial'), on('width', 'default-spatial'), on('height', 'default-spatial'), on('background-color', 'default-effects')].join(', ');
-const progressSel = '.__P__-ui-progress';
+const progressSel = '.__P__-ui-progress:not(.__P__-ui-progress--circle)';
+const ringSel = '.__P__-ui-progress.__P__-ui-progress--circle';
 /** The skin roots when CSP blocks data: images (skin.ts marks them data-wave="flat"). */
 const flatRoots = [':host([data-skin="material"][data-wave="flat"])', '.__P__-scope[data-skin="material"][data-wave="flat"]'];
-const ind = `${progressSel}__indicator`;
+const ind = '.__P__-ui-progress__indicator';
 const bar = `${progressSel}:not([data-state="indeterminate"])`;
 
 export const materialSkinStyles: StyleDef = defineStyles(
@@ -224,6 +225,18 @@ ${MOTION_ROOTS} { ${springVars((name) => SPRINGS[name].ease, false)} --__P__-eas
     `${flatRoots.map((r) => `${r} ${ind}::before`).join(', ')} { display: none; }`,
     `@keyframes __P__-m3-wave { to { mask-position: 40px 50%; } }`,
     `@media (prefers-reduced-motion: reduce) { ${roots.map((r) => `${r} ${ind}::before`).join(', ')} { animation: none; } }`,
+
+    // ---- ring progress: M3's circular wavy indicator (48px, 4px stroke, 1.6px waves, a 4px gap) ----
+    rule(ringSel, 'width: var(--__P__-ui-ring-size, 48px); height: var(--__P__-ui-ring-size, 48px);'),
+    rule(`${ringSel} .__P__-ui-progress__track`, `stroke: ${C.secondaryContainer}; stroke-linecap: round; stroke-dasharray: var(--__P__-ui-rest, 100 0); stroke-dashoffset: var(--__P__-ui-rest-offset, 0); transition: ${on('stroke-dasharray', 'default-spatial')}, ${on('stroke-dashoffset', 'default-spatial')};`),
+    rule(`${ringSel} .__P__-ui-progress__wave`, `display: inline; stroke: ${C.primary}; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: var(--__P__-ui-arc, 0 100); transition: ${on('stroke-dasharray', 'default-spatial')}, ${on('opacity', 'default-effects')};`),
+    rule(`${ringSel} .__P__-ui-progress__arc`, `opacity: 0; transition: ${on('stroke-dasharray', 'default-spatial')}, ${on('opacity', 'default-effects')};`),
+    // Near the ends the wave lies flat: the smooth arc takes over
+    rule(`${ringSel}:is([data-edge], [data-state="complete"]) .__P__-ui-progress__wave`, 'opacity: 0;'),
+    rule(`${ringSel}:is([data-edge], [data-state="complete"]):not([aria-valuenow="0"]) .__P__-ui-progress__arc`, 'opacity: 1;'),
+    rule(`${ringSel}[data-state="indeterminate"] .__P__-ui-progress__track`, 'stroke-dasharray: none;'),
+    rule(`${ringSel}[data-state="indeterminate"] .__P__-ui-progress__wave`, 'transition: none; animation: __P__-ui-ring-dash 1.4s ease-in-out infinite;'),
+    rule(`${ringSel}[data-state="indeterminate"] .__P__-ui-progress__arc`, 'animation: none; opacity: 0;'),
 
     // ---- surfaces ----
     rule('.__P__-ui-card', `border: 0; border-radius: 16px; background: ${C.low}; box-shadow: none;`),

@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.8.1
+npm i -D github:bropines/pinus-ui-kit#v0.9.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -95,7 +95,7 @@ The kit's sheet always goes first in `adoptedStyleSheets` (and its `<style>` fal
 `button`, `setButtonLoading`, `input`, `textarea`, `select` (native), **`combobox`** (searchable select), `checkbox`,
 `switchControl` / `setSwitch` / `isSwitchOn`, `slider` / `setSliderValue`, `label`, `field` / `setFieldError`, `card` and its parts,
 `badge`, `separator`, `tabs`, `dialog`, `sheet`, `popover`, `tooltip` / `setTooltip`, `toast` / `dismissAllToasts`,
-`progress` / `setProgress`, `scrollArea`, `kbd`, `emptyState`, `skeleton` with `swapIn` / `collapseAway`,
+`progress` / `setProgress` (a bar, or a ring with `shape: 'circle'`), `scrollArea`, `kbd`, `emptyState`, `skeleton` with `swapIn` / `collapseAway`,
 `setButtonSuccess`, `segmented`, `copyButton`, `holdButton`, `numberStepper`, `odometer` / `setOdometer`, and **`sideNav`** / **`sideTabs`** (see "Side navigation and side tabs").
 
 **Motion.** Controls answer with short spring micro-interactions:
@@ -416,7 +416,7 @@ A skin restyles the kit's own markup, so the same `button()`, `switchControl()` 
 - `variant: 'secondary'` becomes a tonal button;
 - the switch gets an outlined track, and its thumb grows and shows a check;
 - the slider gets a thick track and a bar handle;
-- progress becomes the wavy line (a 40px sine that travels, and lies flat near 0% and 100%), then a gap, the flat rest of the track and a stop dot;
+- progress becomes the wavy line (a 40px sine that travels, and lies flat near 0% and 100%), then a gap, the flat rest of the track and a stop dot; a ring becomes M3's wavy circle (48px, 1.6px waves) with a gap before its track;
 - fields are outlined, surfaces use M3's containers and radii;
 - the motion is M3 Expressive's spring scheme with its real stiffness and damping: pills and switch thumbs bounce, colours settle without overshoot, pressed buttons and items squeeze and spring back.
 
@@ -442,6 +442,8 @@ The skin is its own style def (`skin-material`). A project that never calls it c
 - `PRESETS` (dark, midnight, dim, nord, dusk, forest, rose, coffee, sepia, paper) and `ACCENTS` come from BetterFanbox. Helpers: `paletteTokens`, `accentTokens`, `isDarkPalette`, `mixHex`, `readableOn`, `parseColor`, `normalizeHex`, `hexToHsv` / `hsvToHex`.
 - The site-theme layer is `paletteVars(base, { backdrop, surfaceOpacity })`, which returns the `--<p>-t-*` variables, plus `paletteVarsCss`, `backdropLayers`, `backdropCss` and `safeImageUrl`.
 - `kitThemeTokens('dark' | 'light')`, `kitDarkTokens()` and `kitIconTokens()` return the token maps, for mapping onto markup the kit does not own.
+- The colour tokens have shadcn/ui's names (`background`, `card`, `primary-foreground`, `muted`, `border`, `ring`…) with your prefix, so a shadcn theme's colours map one to one.
+- The demo's **Create** page makes a theme (style, base colour, theme colour, fonts, radius, mode) on a canvas of real cards and gives it back as CSS, as TypeScript, or as a short preset code.
 
 ## Locale changes
 
@@ -510,5 +512,6 @@ The test also checks that components set only class names Kemono knows. The fixt
 The kit started in kemono-download-button (MIT, bropines) and gained the settings pattern, colour picker and palettes in BetterFanbox.
 Lens Translate added the CSP, phone and fullscreen rules and the schematics idea.
 The icon shapes come from [Lucide](https://lucide.dev) (ISC).
+The look and the token names follow [shadcn/ui](https://ui.shadcn.com) (MIT); the code is the kit's own, since shadcn/ui is React and Tailwind source to copy, not a package.
 
 MIT license.
