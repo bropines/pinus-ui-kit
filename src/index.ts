@@ -28,6 +28,7 @@ export * from './primitives/textarea';
 export * from './primitives/select';
 export * from './primitives/combobox';
 export * from './primitives/checkbox';
+export { radio, radioGroup, type RadioOptions, type RadioGroupOptions, type RadioGroupOption } from './primitives/radio';
 export * from './primitives/switch';
 export * from './primitives/slider';
 export * from './primitives/field';
