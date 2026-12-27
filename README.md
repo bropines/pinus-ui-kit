@@ -25,7 +25,7 @@ It shows every component and the settings pattern in dark, light and preset them
 The kit is used as a git dependency pinned to a tag and bundled by each project (Vite + vite-plugin-monkey). It is not published to npm and needs no `@require`.
 
 ```sh
-npm i -D github:bropines/pinus-ui-kit#v0.9.0
+npm i -D github:bropines/pinus-ui-kit#v0.10.0
 ```
 
 npm may write the dependency to `package-lock.json` as `git+ssh://git@github.com/bropines/pinus-ui-kit.git#…`.
@@ -94,7 +94,7 @@ The kit's sheet always goes first in `adoptedStyleSheets` (and its `<style>` fal
 
 `button`, `setButtonLoading`, `input`, `textarea`, `select` (native), **`combobox`** (searchable select), `checkbox`,
 `switchControl` / `setSwitch` / `isSwitchOn`, `slider` / `setSliderValue`, `label`, `field` / `setFieldError`, `card` and its parts,
-`badge`, `separator`, `tabs`, `dialog`, `sheet`, `popover`, `tooltip` / `setTooltip`, `toast` / `dismissAllToasts`,
+`badge`, `chip` (interactive pill/tag with optional namespace prefix and remove button), `alert` (inline callout banner, dismissible), `separator`, `tabs`, `dialog`, `sheet`, `popover`, `tooltip` / `setTooltip`, `toast` / `dismissAllToasts`,
 `progress` / `setProgress` (a bar, or a ring with `shape: 'circle'`), `scrollArea`, `kbd`, `emptyState`, `skeleton` with `swapIn` / `collapseAway`,
 `setButtonSuccess`, `segmented`, `copyButton`, `holdButton`, `numberStepper`, `odometer` / `setOdometer`, and **`sideNav`** / **`sideTabs`** (see "Side navigation and side tabs").
 

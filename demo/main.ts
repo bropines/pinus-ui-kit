@@ -5,12 +5,14 @@ import {
   ACCENTS,
   PRESETS,
   addKitStyles,
+  alert,
   applyAccent,
   applyPalette,
   badge,
   button,
   card,
   checkbox,
+  chip,
   colorDot,
   colorPicker,
   combobox,
@@ -807,6 +809,19 @@ tooltip(target, { text: 'Hint' })
 const t = toast({ title: 'Working…', variant: 'loading' }); t.update({ title: 'Done', variant: 'success' })`),
     display: () => block('Display', [
       row(badge({ text: 'Default' }), badge({ text: 'Secondary', variant: 'secondary' }), badge({ text: 'Outline', variant: 'outline' }), badge({ text: 'OK', variant: 'success', icon: 'check' }), badge({ text: 'Warn', variant: 'warning' }), badge({ text: 'Error', variant: 'destructive' })),
+      row(
+        chip({ label: 'Default', onClick: () => toast({ title: 'Clicked Default' }) }),
+        chip({ label: 'Secondary', variant: 'secondary', onClick: () => toast({ title: 'Clicked Secondary' }) }),
+        chip({ label: 'Outline', variant: 'outline', active: true, onClick: () => toast({ title: 'Clicked Outline' }) }),
+        chip({ prefix: 'female:', label: 'glasses', variant: 'secondary', icon: 'sparkles', onClick: () => toast({ title: 'Filter: female:glasses' }), onRemove: (e) => (e.currentTarget as HTMLElement).closest('.uik-ui-chip')?.remove() }),
+        chip({ label: 'Verified', variant: 'success', icon: 'check' }),
+        chip({ label: 'Deprecated', variant: 'warning' }),
+        chip({ label: 'Blocked', variant: 'destructive', onRemove: (e) => (e.currentTarget as HTMLElement).closest('.uik-ui-chip')?.remove() }),
+      ),
+      alert({ title: 'Heads up', description: 'Inline shadcn-style callout with auto-picked icon.' }),
+      alert({ title: 'Saved', description: 'All changes synced to storage.', variant: 'success', dismissible: true }),
+      alert({ title: 'Rate limit', description: 'Approaching API quota.', variant: 'warning', action: button({ label: 'Retry', size: 'sm', variant: 'outline' }) }),
+      alert({ title: 'Failed', description: 'Could not reach the server.', variant: 'destructive', dismissible: true }),
       row(el('span', { className: 'demo-muted', textContent: 'Search' }), kbd(['Ctrl', 'K']), kbd('Esc')),
       separator(),
       tabs({ items: [
@@ -815,6 +830,8 @@ const t = toast({ title: 'Working…', variant: 'loading' }); t.update({ title: 
         { value: 'c', label: 'Off', content: '', disabled: true },
       ] }),
     ], `badge({ text: 'OK', variant: 'success', icon: 'check' })
+chip({ prefix: 'female:', label: 'glasses', variant: 'secondary', onClick, onRemove })
+alert({ title: 'Rate limit', description: 'Approaching API quota.', variant: 'warning', dismissible: true })
 kbd(['Ctrl', 'K'])
 tabs({ items: [{ value: 'a', label: 'Account', content: () => nodes }] })
 scrollArea({ maxHeight: '96px', children })`),
